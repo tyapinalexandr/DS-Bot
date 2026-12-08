@@ -3447,6 +3447,8 @@ const HOST_ZH = {
   'Loading the provider…': '正在加载提供方…',
   'Could not load the provider': '提供方加载失败',
   'The provider package is not installed': '提供方包未安装',
+  'Turn on Computer use in Plugins': '请在插件中打开电脑操控',
+  'Use the computer': '使用电脑',
   'Install it in this DSH': '在这个 DSH 里安装',
   'Run {command}, then restart DSH.': '运行 {command}，然后重启 DSH。',
   'Copy command': '复制命令',

@@ -11,7 +11,7 @@ import { output } from '../src/host/tools.js'
 
 const tick = (ms = 10) => new Promise(resolve => setTimeout(resolve, ms))
 
-async function bootHarness({ enabled = true, externalProvider = false, delayedTool = false } = {}) {
+async function bootHarness({ enabled = true, delayedTool = false, holdProvider = false } = {}) {
   const root = new Context()
   await mountAgentLoopTestDependencies(root)
 
@@ -89,16 +89,20 @@ async function bootHarness({ enabled = true, externalProvider = false, delayedTo
     return plugin
   }
 
-  if (externalProvider) {
-    await root.plugin(makeRegistry()).await()
+  // The official plugin owns the provider. DS Bot must not import one.
+  await root.plugin(makeRegistry()).await()
+  const providerReady = (async () => {
+    await mountGate.promise
     await root.plugin(makeProvider(delayedTool)).await()
+  })()
+  if (!holdProvider) {
+    mountGate.resolve()
+    await providerReady
   }
 
   root.provide('loader', {
-    async import(name) {
-      if (name === '@deepseek-ai/dsh-computer-use') return makeRegistry()
-      await mountGate.promise
-      return makeProvider(delayedTool)
+    async import() {
+      throw new Error('DS Bot must not load a computer-use provider')
     },
   })
 
@@ -158,15 +162,15 @@ async function bootHarness({ enabled = true, externalProvider = false, delayedTo
     }
   }
 
-  return { root, rt, state, mountGate, toolGate, runTurn }
+  return { root, rt, state, mountGate, toolGate, providerReady, runTurn }
 }
 
 test('bot created while provider mounts receives cua tools once ready, even if state saves after mount', async (t) => {
-  const { root, rt, state, mountGate, runTurn } = await bootHarness({ enabled: true })
+  const { root, rt, state, mountGate, providerReady, runTurn } = await bootHarness({ enabled: true, holdProvider: true })
   t.after(async () => root.fiber.dispose())
 
   await tick(20)
-  assert.equal(rt.computerStatus().state, 'loading')
+  assert.notEqual(rt.computerStatus().state, 'ready')
 
   // Bot A completes save before mount finishes and runs Turn 1 while still loading.
   const agentA = await root.agentLoop.create(SessionId('bot-a'), { provider: 'mock', model: 'm' })
@@ -179,7 +183,8 @@ test('bot created while provider mounts receives cua tools once ready, even if s
   const agentB = await root.agentLoop.create(SessionId('bot-b'), { provider: 'mock', model: 'm' })
   await tick(15)
   mountGate.resolve()
-  await tick(30)
+  await providerReady
+  await rt.computerEndpoint('provider-retry', {})
   assert.equal(rt.computerStatus().state, 'ready')
 
   state.bots['bot-b'] = { id: 'bot-b', name: 'BotB' }
@@ -216,7 +221,7 @@ test('bot created after provider is ready lifts initial deny when buildBot saves
   assert.match(turn.sessionSystem, /## Using the computer/)
 })
 
-test('off bots and plain sessions on our provider stay masked when computer tools register after deny', async (t) => {
+test('off bots stay masked and plain sessions keep the official tools when they register late', async (t) => {
   const { root, rt, state, mountGate, toolGate, runTurn } = await bootHarness({ enabled: true, delayedTool: true })
   t.after(async () => root.fiber.dispose())
 
@@ -241,8 +246,8 @@ test('off bots and plain sessions on our provider stay masked when computer tool
   assert.doesNotMatch(offTurn.sessionSystem, /## Using the computer/)
 
   const plainTurn = await runTurn(plainAgent, 'plain check')
-  assert.deepEqual(plainTurn.tools, [])
-  assert.doesNotMatch(plainTurn.sessionSystem, /USE MACOS CUA/)
+  assert.deepEqual(plainTurn.tools, ['cua'])
+  assert.match(plainTurn.sessionSystem, /USE MACOS CUA/)
   assert.doesNotMatch(plainTurn.sessionSystem, /## Using the computer/)
 })
 
@@ -294,7 +299,7 @@ test('refreshComputer prefers live registry agent when an undisposed old agent s
 })
 
 test('plain DSH session keeps external computer provider tools when DS Bot switch is off', async (t) => {
-  const { root, rt, runTurn } = await bootHarness({ enabled: false, externalProvider: true })
+  const { root, rt, runTurn } = await bootHarness({ enabled: false })
   t.after(async () => root.fiber.dispose())
 
   await tick(20)

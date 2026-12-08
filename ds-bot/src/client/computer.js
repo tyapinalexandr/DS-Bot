@@ -41,7 +41,7 @@ const PROVIDER_TEXT = {
   loading: ['Loading the provider…', 'loading'],
   ready: ['Ready', 'ready'],
   error: ['Could not load the provider', 'error'],
-  missing: ['The provider package is not installed', 'error'],
+  missing: ['Turn on Computer use in Plugins', 'error'],
   occupied: ['Another computer-use provider is running', 'error'],
   unsupported: ['Computer use is not available on this platform', 'error'],
 }
@@ -174,7 +174,7 @@ export function PendingAppAccess({ ask, actions, inline, readOnly = false }) {
 
 // One line per computer call: the app and the action. A screenshot result adds a
 // thumbnail that opens larger on click.
-const ACTION_NAMES = { click: 'Click', doubleClick: 'Double click', rightClick: 'Right click', drag: 'Drag', typeText: 'Type', pressKey: 'Key', hotkey: 'Hotkey', scroll: 'Scroll', screenshot: 'Screenshot', getScreenSize: 'Screen size', getCapabilities: 'Capabilities', listApps: 'List apps', listWindows: 'List windows', getState: 'State', getAccessibilityTree: 'Accessibility tree', launchApp: 'Launch', killApp: 'Kill', bringToFront: 'Bring to front', invokeMenu: 'Menu', setValue: 'Set value', getWindowState: 'Window state', verifyState: 'Verify state' }
+const ACTION_NAMES = { cua_run_code: 'Use the computer', click: 'Click', doubleClick: 'Double click', rightClick: 'Right click', drag: 'Drag', typeText: 'Type', pressKey: 'Key', hotkey: 'Hotkey', scroll: 'Scroll', screenshot: 'Screenshot', getScreenSize: 'Screen size', getCapabilities: 'Capabilities', listApps: 'List apps', listWindows: 'List windows', getState: 'State', getAccessibilityTree: 'Accessibility tree', launchApp: 'Launch', killApp: 'Kill', bringToFront: 'Bring to front', invokeMenu: 'Menu', setValue: 'Set value', getWindowState: 'Window state', verifyState: 'Verify state' }
 const actionName = (method) => {
   const known = ACTION_NAMES[method]
   if (known !== undefined) return known

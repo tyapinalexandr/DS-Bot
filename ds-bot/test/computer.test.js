@@ -73,9 +73,12 @@ test('the catalog classifies every provider call into observe, background, foreg
   }
   assert.equal(classify('cua_driver_native__click', { foreground: true }).kind, 'foreground')
   assert.equal(classify('cua_driver_native__mystery', {}).kind, 'foreground')
+  // The official plugin's program tool is the transport. Nested cua calls carry the real kind.
+  assert.deepEqual(classify('cua_run_code', { code: 'await cua.listApps()' }), { provider: 'cua', kind: 'observe', method: 'cua_run_code' })
   // not a computer tool
   assert.equal(classify('message_bot', {}), undefined)
   assert.equal(isComputerTool('cua'), true)
+  assert.equal(isComputerTool('cua_run_code'), true)
   assert.equal(isComputerTool('cua_driver_native__click'), true)
   assert.equal(isComputerTool('schedule_list'), false)
 })
@@ -406,91 +409,57 @@ test('legacy macOS getApp accepts task approval and records grants under the ret
   }
 })
 
-// A fake Cordis plugin mount + the registry the provider registers on.
-function withProvider(ctx, services, { providerName } = {}) {
-  const fibers = []
-  ctx.plugin = (module, config) => {
-    const entry = { module, config }
-    fibers.push(entry)
-    // The registry mount brings the service up; only the provider mount names a provider.
-    if (String(module?.name ?? '').includes('experimental')) {
-      services.computerUse ??= { providerName: undefined }
-      services.computerUse.providerName = providerName ?? 'fake-provider'
-    } else services.computerUse ??= { providerName: undefined }
-    return {
-      await: async () => {},
-      dispose: async () => { const index = fibers.indexOf(entry); if (index >= 0) fibers.splice(index, 1) },
-    }
-  }
-  return fibers
+// The official plugin has already registered a provider. DS Bot only reads the name.
+function withProvider(_ctx, services, { providerName } = {}) {
+  services.computerUse = { providerName: providerName ?? 'cua-macos' }
 }
 
-test('the provider mounts when the switch comes on and reports its status', async (t) => {
+test('the switch adopts the official Computer use provider and does not mount one', async (t) => {
   const { ctx, home, rt } = setup()
   t.after(async () => { await ctx.dispose(); rmSync(home, { recursive: true, force: true, maxRetries: 5 }) })
   const services = {}
   ctx.get = name => services[name]
-  services.loader = { import: async name => ({ name }) }
   services.agents = { list: () => [] }
-  const fibers = withProvider(ctx, services)
+  let mounted = false
+  ctx.plugin = () => { mounted = true; return { await: async () => {}, dispose: async () => {} } }
+  withProvider(ctx, services)
   await rt.load()
   assert.deepEqual(rt.computerStatus().state, 'off')
   await rt.computerEndpoint('set-enabled', { enabled: true })
-  // provider-retry joins the mount that set-enabled started
   await rt.computerEndpoint('provider-retry', {})
-  assert.deepEqual(rt.computerStatus(), { state: 'ready', name: 'fake-provider' })
-  // registry + provider fibers mounted, provider with the platform config
-  assert.equal(fibers.length, 2)
-  assert.deepEqual(fibers[1].config, process.platform === 'darwin' ? { agentPreset: false } : {})
-  // switching off disposes the provider
+  assert.deepEqual(rt.computerStatus(), { state: 'ready', name: 'cua-macos' })
+  assert.equal(mounted, false)
+  // switching off hides computer use from Bots and leaves the plugin's provider in place
   await rt.computerEndpoint('set-enabled', { enabled: false })
   assert.deepEqual(rt.computerStatus(), { state: 'off' })
-  assert.equal(fibers.length, 0)
+  assert.equal(services.computerUse.providerName, 'cua-macos')
+  assert.equal(mounted, false)
 })
 
-test('provider status: occupied, missing, unsupported, error and retry', async (t) => {
+test('provider status: ready from the official plugin, missing or unsupported without it', async (t) => {
   const { ctx, home, rt } = setup()
   t.after(async () => { await ctx.dispose(); rmSync(home, { recursive: true, force: true, maxRetries: 5 }) })
   const services = {}
   ctx.get = name => services[name]
-  services.loader = { import: async name => { if (name.includes('missing')) throw new Error('Cannot find package') ; return { name } } }
   services.agents = { list: () => [] }
-  withProvider(ctx, services)
-  // occupied: another provider is already registered
-  services.computerUse = { providerName: 'other-provider' }
+  services.computerUse = { providerName: 'cua-macos' }
   await rt.load()
   await rt.computerEndpoint('set-enabled', { enabled: true })
   await rt.computerEndpoint('provider-retry', {})
-  assert.deepEqual(rt.computerStatus(), { state: 'occupied', name: 'other-provider' })
+  assert.deepEqual(rt.computerStatus(), { state: 'ready', name: 'cua-macos' })
   services.computerUse.providerName = undefined
   await rt.computerEndpoint('provider-retry', {})
-  assert.equal(rt.computerStatus().state, 'ready')
-  // missing: the package cannot be imported; the fake registry keeps its name field
-  services.computerUse.providerName = undefined
-  services.loader = { import: async () => { throw Object.assign(new Error('Cannot find package'), { code: 'ERR_MODULE_NOT_FOUND' }) } }
-  await rt.computerEndpoint('provider-retry', {})
-  assert.equal(rt.computerStatus().state, 'missing')
-  // the status says what to install, at the running DSH's version (#1050)
-  const { install } = rt.computerStatus()
-  assert.equal(install.packages.length, 1)
-  assert.match(install.packages[0], /^@deepseek-ai\/dsh-experimental-[\w-]+@\d/)
-  assert.equal(install.command, `pnpm add ${install.packages[0]}`)
-  // without the registry both packages are missing, and the profile folder is named
-  services.profileContext = { dir: '/profiles/desktop' }
-  services.computerUse = undefined
-  await rt.computerEndpoint('provider-retry', {})
-  const both = rt.computerStatus().install
-  assert.match(both.packages[0], /^@deepseek-ai\/dsh-computer-use@/)
-  assert.equal(both.packages.length, 2)
-  assert.equal(both.command, `pnpm --dir "/profiles/desktop" add ${both.packages.join(' ')}`)
-  services.computerUse = { providerName: undefined }
-  // error: any other import failure
-  services.loader = { import: async () => { throw new Error('boom') } }
-  await rt.computerEndpoint('provider-retry', {})
-  assert.equal(rt.computerStatus().state, 'error')
+  const absent = rt.computerStatus()
+  if (process.platform === 'darwin' || process.platform === 'win32') {
+    assert.equal(absent.state, 'missing')
+    assert.match(absent.message, /@deepseek-ai\/dsh-cua-bundle/)
+  } else {
+    assert.equal(absent.state, 'unsupported')
+  }
+  assert.equal(absent.install, undefined)
 })
 
-test('masking: non-Bot agents and off Bots lose the tools and the sections', async (t) => {
+test('masking: off Bots lose computer tools and a plain Session keeps the plugin', async (t) => {
   const { ctx, home, rt } = setup()
   t.after(async () => { await ctx.dispose(); rmSync(home, { recursive: true, force: true, maxRetries: 5 }) })
   const denied = []
@@ -514,8 +483,8 @@ test('masking: non-Bot agents and off Bots lose the tools and the sections', asy
   ctx.tools.schemas = () => [{ name: 'cua' }, { name: 'bash' }]
   services.agents = { list: () => [w1, plain] }
   await rt.computerEndpoint('set-level', { botId: 'w1', level: 'off' })
-  // both masked: w1 is off, plain is not a Bot
-  assert.deepEqual(denied.map(([id, deny]) => [id, deny]).sort(([a], [b]) => a.localeCompare(b)), [['plain', ['cua']], ['w1', ['cua']]])
+  // w1 is off, so its computer tools go. plain is not a Bot, so the plugin's tools stay.
+  assert.deepEqual(denied.map(([id, deny]) => [id, deny]).sort(([a], [b]) => a.localeCompare(b)), [['w1', ['cua']]])
   // w1 at view loses its mask but keeps the handoff tool off until background
   const registeredBefore = ctx.registeredTools.size
   await rt.computerEndpoint('set-level', { botId: 'w1', level: 'view' })
@@ -610,31 +579,19 @@ test('a plain Session keeps DSH\'s own computer use while the DS Bot switch is o
   assert.deepEqual(denied, [['w1', ['cua']]])
 })
 
-test('with DSH\'s own provider in place Bots are refused and a plain Session is not', async (t) => {
+test('Bots use the official provider and a plain Session keeps it too', async (t) => {
   const { ctx, home, rt } = setup()
   t.after(async () => { await ctx.dispose(); rmSync(home, { recursive: true, force: true, maxRetries: 5 }) })
-  const services = { loader: { import: async name => ({ name }) }, agents: { list: () => [] }, computerUse: { providerName: 'dsh-cua' } }
+  const services = { agents: { list: () => [] }, computerUse: { providerName: 'dsh-cua' } }
   ctx.get = name => services[name]
   await rt.load()
   await rt.computerEndpoint('set-enabled', { enabled: true })
   await rt.computerEndpoint('provider-retry', {})
-  assert.equal(rt.computerStatus().state, 'occupied')
+  assert.deepEqual(rt.computerStatus(), { state: 'ready', name: 'dsh-cua' })
   const call = gateOf(ctx)
   assert.equal(await call('plain', 'cua', { method: 'click', params: {} }), 'allowed')
-  assert.equal((await call('w1', 'cua', { method: 'getState', params: {} })).kind, 'deny')
-})
-
-test('a plain Session is refused on the provider DS Bot mounted', async (t) => {
-  const { ctx, home, rt } = setup()
-  t.after(async () => { await ctx.dispose(); rmSync(home, { recursive: true, force: true, maxRetries: 5 }) })
-  const services = { loader: { import: async name => ({ name }) }, agents: { list: () => [] } }
-  ctx.get = name => services[name]
-  withProvider(ctx, services)
-  await rt.load()
-  await rt.computerEndpoint('set-enabled', { enabled: true })
-  await rt.computerEndpoint('provider-retry', {})
-  assert.equal(rt.computerStatus().state, 'ready')
-  assert.equal((await gateOf(ctx)('plain', 'cua', { method: 'click', params: {} })).kind, 'deny')
+  assert.equal(await call('w1', 'cua', { method: 'getState', params: {} }), 'allowed')
+  assert.equal(await call('w1', 'cua_run_code', { code: 'await cua.getState()' }), 'allowed')
 })
 
 test('Windows Bots that can operate apps are told how input really lands', async (t) => {
@@ -1053,15 +1010,15 @@ test("the macOS consent answerer is prepended ahead of DSH answerer", async (t) 
 test('a provider status change saves, so the view reaches the next poll', async (t) => {
   const { ctx, home, rt } = setup()
   t.after(async () => { await ctx.dispose(); rmSync(home, { recursive: true, force: true, maxRetries: 5 }) })
-  const services = { loader: { import: async name => ({ name }) }, agents: { list: () => [] } }
+  const services = { agents: { list: () => [] }, computerUse: { providerName: undefined } }
   ctx.get = name => services[name]
-  withProvider(ctx, services)
   await rt.load()
   const saves = []
   const save = rt.save
   rt.save = async (options) => { saves.push(1); return save(options) }
   await rt.computerEndpoint('set-enabled', { enabled: true })
   const before = saves.length
+  services.computerUse.providerName = 'cua-macos'
   await rt.computerEndpoint('provider-retry', {})
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(rt.computerView().provider.state, 'ready')

@@ -3499,6 +3499,8 @@ var init_zh = __esm({
       "Loading the provider…": "正在加载提供方…",
       "Could not load the provider": "提供方加载失败",
       "The provider package is not installed": "提供方包未安装",
+      "Turn on Computer use in Plugins": "请在插件中打开电脑操控",
+      "Use the computer": "使用电脑",
       "Install it in this DSH": "在这个 DSH 里安装",
       "Run {command}, then restart DSH.": "运行 {command}，然后重启 DSH。",
       "Copy command": "复制命令",
@@ -6315,6 +6317,8 @@ var init_ja = __esm({
       "Loading the provider…": "プロバイダーを読み込み中…",
       "Could not load the provider": "プロバイダーを読み込めませんでした",
       "The provider package is not installed": "プロバイダーパッケージがインストールされていません",
+      "Turn on Computer use in Plugins": "プラグインでコンピュータ操作をオンにしてください",
+      "Use the computer": "コンピュータを操作",
       "Install it in this DSH": "この DSH にインストール",
       "Run {command}, then restart DSH.": "{command} を実行してから DSH を再起動してください。",
       "Copy command": "コマンドをコピー",
@@ -10718,6 +10722,8 @@ var init_ko = __esm({
       "Loading the provider…": "제공자 불러오는 중…",
       "Could not load the provider": "제공자를 불러오지 못했습니다",
       "The provider package is not installed": "제공자 패키지가 설치되지 않았습니다",
+      "Turn on Computer use in Plugins": "플러그인에서 컴퓨터 제어를 켜세요",
+      "Use the computer": "컴퓨터 사용",
       "Install it in this DSH": "이 DSH에 설치",
       "Run {command}, then restart DSH.": "{command} 명령을 실행한 후 DSH를 재시작하세요.",
       "Copy command": "명령어 복사",
@@ -15122,6 +15128,8 @@ var init_es = __esm({
       "Loading the provider…": "Cargando el proveedor…",
       "Could not load the provider": "No se pudo cargar el proveedor",
       "The provider package is not installed": "El paquete del proveedor no está instalado",
+      "Turn on Computer use in Plugins": "Activa el uso del ordenador en Plugins",
+      "Use the computer": "Usar el ordenador",
       "Install it in this DSH": "Instalarlo en este DSH",
       "Run {command}, then restart DSH.": "Ejecuta {command} y luego reinicia DSH.",
       "Copy command": "Copiar comando",
@@ -19482,6 +19490,8 @@ var init_fr = __esm({
       "Loading the provider…": "Chargement du fournisseur…",
       "Could not load the provider": "Impossible de charger le fournisseur",
       "The provider package is not installed": "Le paquet du fournisseur n’est pas installé",
+      "Turn on Computer use in Plugins": "Activez le contrôle de l’ordinateur dans les plugins",
+      "Use the computer": "Utiliser l’ordinateur",
       "Install it in this DSH": "L’installer dans ce DSH",
       "Run {command}, then restart DSH.": "Exécutez {command}, puis redémarrez DSH.",
       "Copy command": "Copier la commande",
@@ -23885,6 +23895,8 @@ var init_de = __esm({
       "Loading the provider…": "Anbieter wird geladen…",
       "Could not load the provider": "Anbieter konnte nicht geladen werden",
       "The provider package is not installed": "Das Anbieterpaket ist nicht installiert",
+      "Turn on Computer use in Plugins": "Computersteuerung in den Plugins einschalten",
+      "Use the computer": "Computer benutzen",
       "Install it in this DSH": "In diesem DSH installieren",
       "Run {command}, then restart DSH.": "Führe {command} aus und starte danach DSH neu.",
       "Copy command": "Befehl kopieren",
@@ -28228,6 +28240,8 @@ var init_ru = __esm({
       "Loading the provider…": "Загрузка провайдера…",
       "Could not load the provider": "Не удалось загрузить провайдера",
       "The provider package is not installed": "Пакет провайдера не установлен",
+      "Turn on Computer use in Plugins": "Включите «Управление компьютером» в плагинах",
+      "Use the computer": "Управлять компьютером",
       "Install it in this DSH": "Установить в этом DSH",
       "Run {command}, then restart DSH.": "Выполните {command}, затем перезапустите DSH.",
       "Copy command": "Копировать команду",
@@ -52338,7 +52352,7 @@ var PROVIDER_TEXT = {
   loading: ["Loading the provider…", "loading"],
   ready: ["Ready", "ready"],
   error: ["Could not load the provider", "error"],
-  missing: ["The provider package is not installed", "error"],
+  missing: ["Turn on Computer use in Plugins", "error"],
   occupied: ["Another computer-use provider is running", "error"],
   unsupported: ["Computer use is not available on this platform", "error"]
 };
@@ -52515,7 +52529,7 @@ function PendingAppAccess({ ask, actions, inline, readOnly = false }) {
     onPointerDownCapture: keep
   });
 }
-var ACTION_NAMES = { click: "Click", doubleClick: "Double click", rightClick: "Right click", drag: "Drag", typeText: "Type", pressKey: "Key", hotkey: "Hotkey", scroll: "Scroll", screenshot: "Screenshot", getScreenSize: "Screen size", getCapabilities: "Capabilities", listApps: "List apps", listWindows: "List windows", getState: "State", getAccessibilityTree: "Accessibility tree", launchApp: "Launch", killApp: "Kill", bringToFront: "Bring to front", invokeMenu: "Menu", setValue: "Set value", getWindowState: "Window state", verifyState: "Verify state" };
+var ACTION_NAMES = { cua_run_code: "Use the computer", click: "Click", doubleClick: "Double click", rightClick: "Right click", drag: "Drag", typeText: "Type", pressKey: "Key", hotkey: "Hotkey", scroll: "Scroll", screenshot: "Screenshot", getScreenSize: "Screen size", getCapabilities: "Capabilities", listApps: "List apps", listWindows: "List windows", getState: "State", getAccessibilityTree: "Accessibility tree", launchApp: "Launch", killApp: "Kill", bringToFront: "Bring to front", invokeMenu: "Menu", setValue: "Set value", getWindowState: "Window state", verifyState: "Verify state" };
 var actionName = (method) => {
   const known = ACTION_NAMES[method];
   if (known !== void 0) return known;
@@ -64386,7 +64400,7 @@ var PHRASES2 = {
   working: ["On it", "Busy with it", "Moving ahead", "Taking care of it", "Making headway"]
 };
 var TOOL_PHRASES = [
-  [/^cua(_driver_native__|$)|^computer_/, "Using the computer"],
+  [/^cua(_run_code|_driver_native__|$)|^computer_/, "Using the computer"],
   [/web_?search|search_?web/i, "Searching online"],
   [/fetch|browse|browser|web/i, "Reading a page"],
   [/shell|bash|pwsh|powershell|exec|command|terminal/i, "Running shell commands"],
@@ -64903,7 +64917,7 @@ function GroupReplies({ sessionId, callId, done, content, roster, actions, useRo
     })
   );
 }
-var isComputerCall = (name) => name === "cua" || name?.startsWith("cua_driver_native__") === true;
+var isComputerCall = (name) => name === "cua" || name === "cua_run_code" || name?.startsWith("cua_driver_native__") === true;
 var DRAWN = /* @__PURE__ */ new Set(["message_bot", "delegate_work", "ask_back", "answer_work", "cancel_work", "note_bot", "stop_bot", "create_bot", "update_bot", "group_relay", "create_group", "update_group", "delete_group", "post_to_group", "ask_user", "request_secret", "request_connector", "mail_send", "ask_user_question", "show_view", "browser_handoff", "computer_handoff", "read_group_chat", "bot_remember", "bot_forget", "remember", "forget", "open_canvas", "open_reader"]);
 var CARDS = /* @__PURE__ */ new Set(["ask_user", "request_secret", "request_connector", "mail_send", "show_view", "browser_handoff", "computer_handoff"]);
 var isBotTool = (name) => DRAWN.has(name) || isComputerCall(name);

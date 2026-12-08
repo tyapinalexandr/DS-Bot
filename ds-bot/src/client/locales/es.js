@@ -2379,6 +2379,8 @@ export const ES = {
   'Loading the provider…': 'Cargando el proveedor…',
   'Could not load the provider': 'No se pudo cargar el proveedor',
   'The provider package is not installed': 'El paquete del proveedor no está instalado',
+  'Turn on Computer use in Plugins': 'Activa el uso del ordenador en Plugins',
+  'Use the computer': 'Usar el ordenador',
   'Install it in this DSH': 'Instalarlo en este DSH',
   'Run {command}, then restart DSH.': 'Ejecuta {command} y luego reinicia DSH.',
   'Copy command': 'Copiar comando',

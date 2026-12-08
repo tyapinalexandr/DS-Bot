@@ -2328,6 +2328,8 @@ export const RU = {
   "Loading the provider…": "Загрузка провайдера…",
   "Could not load the provider": "Не удалось загрузить провайдера",
   "The provider package is not installed": "Пакет провайдера не установлен",
+  "Turn on Computer use in Plugins": "Включите «Управление компьютером» в плагинах",
+  "Use the computer": "Управлять компьютером",
   "Install it in this DSH": "Установить в этом DSH",
   "Run {command}, then restart DSH.": "Выполните {command}, затем перезапустите DSH.",
   "Copy command": "Копировать команду",

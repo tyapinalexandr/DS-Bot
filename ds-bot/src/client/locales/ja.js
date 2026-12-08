@@ -2345,6 +2345,8 @@ export const JA = {
   "Loading the provider…": "プロバイダーを読み込み中…",
   "Could not load the provider": "プロバイダーを読み込めませんでした",
   "The provider package is not installed": "プロバイダーパッケージがインストールされていません",
+  "Turn on Computer use in Plugins": "プラグインでコンピュータ操作をオンにしてください",
+  "Use the computer": "コンピュータを操作",
   "Install it in this DSH": "この DSH にインストール",
   "Run {command}, then restart DSH.": "{command} を実行してから DSH を再起動してください。",
   "Copy command": "コマンドをコピー",

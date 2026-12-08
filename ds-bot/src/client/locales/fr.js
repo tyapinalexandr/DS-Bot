@@ -2345,6 +2345,8 @@ export const FR = {
   "Loading the provider…": "Chargement du fournisseur…",
   "Could not load the provider": "Impossible de charger le fournisseur",
   "The provider package is not installed": "Le paquet du fournisseur n’est pas installé",
+  "Turn on Computer use in Plugins": "Activez le contrôle de l’ordinateur dans les plugins",
+  "Use the computer": "Utiliser l’ordinateur",
   "Install it in this DSH": "L’installer dans ce DSH",
   "Run {command}, then restart DSH.": "Exécutez {command}, puis redémarrez DSH.",
   "Copy command": "Copier la commande",

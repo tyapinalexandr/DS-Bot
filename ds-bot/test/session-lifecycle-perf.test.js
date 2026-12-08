@@ -662,7 +662,7 @@ test('session-lifecycle tracks async teardown barrier and drains it during works
   offManual()
 })
 
-test('computer/index.js restores masking on unarchive and allows fresh Agent after agent/disposed without leaking released IDs', async () => {
+test('computer/index.js leaves a plain Session on the official provider unmasked across archive and replacement', async () => {
   const archivedIds = []
   let restrictCalls = 0
   let liftCalls = 0
@@ -701,10 +701,7 @@ test('computer/index.js restores masking on unarchive and allows fresh Agent aft
         get archivedSessionIds() { return archivedIds },
       },
       computerUse: {
-        providerName: undefined,
-      },
-      loader: {
-        import: async () => ({ name: 'fake-cua-provider', apply() {} }),
+        providerName: 'cua-macos',
       },
       tools: {
         schemas: () => [{ name: 'cua' }],
@@ -733,7 +730,7 @@ test('computer/index.js restores masking on unarchive and allows fresh Agent aft
     own: (obj, key) => (obj && Object.hasOwn(obj, key) ? obj[key] : undefined),
     botOf: () => undefined,
     roomOf: () => undefined,
-    selfOf: () => undefined,
+    selfOf: id => id,
     isBotSession: () => false,
     agentOf: () => undefined,
     readOnly: () => undefined,
@@ -745,38 +742,29 @@ test('computer/index.js restores masking on unarchive and allows fresh Agent aft
   installSessionLifecycle(rt)
   installComputer(rt)
 
-  // Wait for ensureProvider() to mount our provider (`mountedByUs = true`) and run initial refreshComputer().
-  for (let i = 0; i < 10 && restrictCalls === 0; i++) {
-    await new Promise(resolve => setImmediate(resolve))
-  }
-  assert.equal(restrictCalls, 1, 'plain non-team session gets computer-use denied when mountedByUs is true')
-  assert.equal(assembleHooks, 1)
+  for (let i = 0; i < 10; i++) await new Promise(resolve => setImmediate(resolve))
+  assert.equal(restrictCalls, 0, 'a plain Session keeps the official computer-use tools')
+  assert.equal(liftCalls, 0)
+  assert.equal(assembleHooks, 0)
 
-  // 1. Archive -> releases agent1; refreshComputer skips it.
   archivedIds.push('classic-c1')
   ctx.emit('workspace/session-archived', { sessionId: 'classic-c1' })
-  assert.ok(liftCalls >= 1)
   rt.refreshComputer()
-  assert.equal(restrictCalls, 1, 'archived live Agent stays skipped during refreshComputer')
+  assert.equal(restrictCalls, 0, 'archiving a plain Session does not take its computer tools')
 
-  // 2. Unarchive while agent1 is still live (still NOT a team owner) -> restores masking immediately.
   const unarchiveListeners = ctx.listeners.get('workspace/session-unarchiving') ?? []
   for (const fn of unarchiveListeners) await fn({ sessionId: 'classic-c1' })
   archivedIds.length = 0
-  assert.equal(restrictCalls, 2, 'unarchived live plain Agent restores computer masking immediately')
-  assert.equal(assembleHooks, 2)
+  assert.equal(restrictCalls, 0)
 
-  // 3. Archive again, then dispose agent1 and create a brand-new agent2 for the same sessionId
-  //    (still NOT a team owner) -> refreshComputer applies masking to agent2 with no stale released IDs.
   archivedIds.push('classic-c1')
   ctx.emit('workspace/session-archived', { sessionId: 'classic-c1' })
   ctx.emit('agent/disposed', { agent: agent1 })
   archivedIds.length = 0
-  const agent2 = makeAgent('second')
-  currentAgent = agent2
+  currentAgent = makeAgent('second')
   rt.refreshComputer()
-  assert.equal(restrictCalls, 3, 'fresh Agent created after dispose must not be blocked by stale released IDs')
-  assert.equal(assembleHooks, 3)
+  assert.equal(restrictCalls, 0, 'a replacement plain Session is not masked by a stale release')
+  assert.equal(assembleHooks, 0)
 
   await ctx.dispose()
 })

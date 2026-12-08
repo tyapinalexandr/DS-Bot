@@ -1,25 +1,25 @@
-// Computer use: Bots operate the user's own apps through the DSH provider this
-// module mounts when the switch is on. DS Bot owns what the provider leaves to its
-// caller: per-Bot levels, per-Bot app consent, one-Bot-per-app leases, the
-// indicator, and take-over/hand-back.
+// Computer use: Bots operate the user's own apps through the official Computer use
+// plugin (`@deepseek-ai/dsh-cua-bundle`). That plugin owns the native provider.
+// DS Bot owns what the provider leaves to its caller: per-Bot levels, per-Bot app
+// consent, one-Bot-per-app leases, the indicator, and take-over/hand-back.
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { dshVersion } from '../diagnostics.js'
 import { LEGACY_EXECUTABLES, LEGACY_NAME } from '../legacy.mjs'
 import { classify, isComputerTool, levelAllows, LEVELS, DRIVER_GLOBAL, DRIVER_LISTINGS, DRIVER_REFUSED } from './catalog.js'
 import { createLeases } from './leases.js'
-import { prepareComputerHelper } from './mac-helper.js'
 import { REPLY_KIND, SOURCE_KIND } from '../constants.js'
 import { output } from '../tools.js'
 
-const REGISTRY_PACKAGE = '@deepseek-ai/dsh-computer-use'
-const PROVIDER_PACKAGES = {
-  darwin: '@deepseek-ai/dsh-experimental-cua-macos',
-  win32: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native',
-  linux: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native',
-}
+// The plugin that mounts the native provider. DS Bot never loads a second one:
+// the service admits only a single registration, and this bundle is that one.
+const OFFICIAL_BUNDLE = '@deepseek-ai/dsh-cua-bundle'
+// Hosts the bundle itself enables. Anywhere else, a provider that is already
+// registered is still adopted; a missing one is unsupported rather than a
+// package to install.
+const OFFICIAL_PLATFORMS = new Set(['darwin', 'win32'])
+const MISSING_BUNDLE = `Turn on Computer use (${OFFICIAL_BUNDLE}) in Plugins, then retry.`
 // The provider's prompt section, filtered out of Sessions that get no computer tools.
 const PROVIDER_SECTION = /^computer-use:/
 const HANDOFF_TOOL = 'computer_handoff'
@@ -259,10 +259,6 @@ export function install(rt) {
     providerStatus = next
     void rt.save().catch(error => rt.warn('ds-bot: computer-use status not saved: %s', error))
   }
-  let mountedByUs = false
-  let registryFiber
-  let providerFiber
-  let ensuring
   let stopped = false
 
   const enabled = () => state.computer?.enabled === true
@@ -564,105 +560,32 @@ export function install(rt) {
     if (entry.steps.length > STEPS_KEPT) entry.steps.splice(0, entry.steps.length - STEPS_KEPT)
   }
 
-  // ---- Provider mount ----
+  // ---- Official provider ----
   // Optional services resolve through reflect: ctx.get throws on an
   // uninjected name, but these services mount only when enabled.
+  // The Computer use plugin registers the only provider. This module reads
+  // that registration; it does not import or dispose it.
   const service = name => ctx.reflect?.get(name)
-  const loaderOf = () => service('loader')
-  const importPackage = async (name) => {
-    const loader = loaderOf()
-    if (typeof loader?.import !== 'function') throw Object.assign(new Error('This DSH cannot load packages.'), { code: 'bot/no-loader' })
-    const exports = await loader.import(name)
-    return loader.unwrapExports?.(exports) ?? exports?.default ?? exports
+  const officialStatus = () => {
+    if (!enabled()) return { state: 'off' }
+    const name = service('computerUse')?.providerName
+    if (name !== undefined && name !== null && name !== '') return { state: 'ready', name: String(name) }
+    if (!OFFICIAL_PLATFORMS.has(process.platform)) return { state: 'unsupported' }
+    return { state: 'missing', message: MISSING_BUNDLE }
   }
-  // What to install when a package is missing (#1050): the packages at the
-  // running DSH's version, added to the profile with the pnpm it is managed by.
-  const installOf = (names) => {
-    const version = dshVersion()
-    const packages = names.map(name => (version ? `${name}@${version}` : name))
-    const dir = ctx.get?.('profileContext')?.dir
-    const where = typeof dir === 'string' ? ` --dir "${dir}"` : ''
-    return { packages, command: `pnpm${where} add ${packages.join(' ')}` }
+  const adoptOfficialProvider = () => {
+    if (stopped) return
+    setProviderStatus(officialStatus())
   }
-  const missing = (error, names) => /cannot find|not found|ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND/i.test(String(error?.code ?? error?.message ?? error))
-    ? Object.assign(new Error(`${names[0]} is not installed in this DSH.`), { code: 'bot/missing', install: installOf(names) }) : error
-  async function ensureProvider() {
-    ensuring ??= (async () => {
-      await rt.load()
-      if (stopped) return
-      if (!enabled()) {
-        await unmountProvider()
-        setProviderStatus({ state: 'off' })
-        return
-      }
-      const name = PROVIDER_PACKAGES[process.platform]
-      if (name === undefined) {
-        setProviderStatus({ state: 'unsupported' })
-        return
-      }
-      setProviderStatus({ state: 'loading' })
-      try {
-        if (service('computerUse') === undefined) {
-          // Without the registry the provider is missing too; install both at once.
-          const registry = await importPackage(REGISTRY_PACKAGE).catch(error => { throw missing(error, [REGISTRY_PACKAGE, name]) })
-          if (stopped || !enabled()) return
-          registryFiber = ctx.plugin(registry)
-          await registryFiber.await?.()
-        }
-        if (stopped || !enabled()) return
-        const existing = service('computerUse').providerName
-        if (existing !== undefined && !mountedByUs) {
-          setProviderStatus({ state: 'occupied', name: String(existing) })
-          return
-        }
-        const provider = await importPackage(name).catch(error => { throw missing(error, [name]) })
-        if (stopped || !enabled()) return
-        const config = process.platform === 'darwin' ? { agentPreset: false } : {}
-        const { DS_BOT_RUNTIME_DIR: runtimeDir, DS_BOT_COMPUTER_HELPER_HOME: home } = process.env
-        if (process.platform === 'darwin' && runtimeDir && home) {
-          try {
-            config.helperPath = await prepareComputerHelper({ runtimeDir, home })
-          } catch (error) {
-            throw new Error(`Could not prepare the macOS computer-use helper: ${String(error?.message ?? error)}`, { cause: error })
-          }
-        }
-        if (stopped || !enabled()) return
-        providerFiber = ctx.plugin(provider, config)
-        await providerFiber.await?.()
-        if (stopped || !enabled()) return
-        mountedByUs = true
-        setProviderStatus({ state: 'ready', name: service('computerUse').providerName ?? 'dsh-cua' })
-        refreshComputer()
-      } catch (error) {
-        await unmountProvider().catch(() => {})
-        setProviderStatus(error?.code === 'bot/missing'
-          ? { state: 'missing', message: error.message, install: error.install }
-          : { state: 'error', message: rt.redactSecrets?.(String(error?.message ?? error)) ?? String(error) })
-      }
-    })().finally(() => { ensuring = undefined })
-    return ensuring
-  }
-  async function unmountProvider() {
-    const fiber = providerFiber
-    providerFiber = undefined
-    mountedByUs = false
-    if (fiber) await Promise.resolve().then(() => fiber.dispose()).catch(() => {})
-    if (service('computerUse')?.providerName === undefined && registryFiber === undefined) {
-      // The registry stays; another provider may still want it.
-    }
+  // Drop Bot leases and in-flight calls. The plugin's provider stays loaded so
+  // a plain DSH session can keep using it.
+  const releaseBotComputer = () => {
     globalOffEpoch += 1
     leases.releaseAll()
     unexecutedLeases.clear()
     for (const { abort } of inFlight.values()) abort.abort(new Error('Computer use was turned off'))
     for (const { abort } of pendingGates) abort.abort(new Error('Computer use was turned off'))
     for (const ask of [...pendingAsks.values()]) ask.resolve('deny', { cancelled: true })
-    refreshComputer()
-  }
-  async function teardownProvider() {
-    await unmountProvider()
-    const registry = registryFiber
-    registryFiber = undefined
-    if (registry) await Promise.resolve().then(() => registry.dispose()).catch(() => {})
   }
 
   // ---- Masking: who sees the tools ----
@@ -720,9 +643,9 @@ export function install(rt) {
   function applyComputer(agent, options) {
     const id = agent?.session?.id ?? agent?.id
     if (stopped || disposedAgents.has(agent) || typeof id !== 'string' || isReleasedArchived(agent, id, options) || agent?.ctx === undefined) return
-    // DS Bot governs Bots, and any Session on the provider it mounted itself. A plain DSH
-    // Session on DSH's own Computer Use plugin is not DS Bot's to touch (#1101).
-    const want = maskable(agent) ? 'allow' : isBotAt(id) || mountedByUs ? 'deny' : 'leave'
+    // DS Bot governs Bots only. A plain Session keeps the Computer use plugin's own
+    // tools and guidance (#1101).
+    const want = maskable(agent) ? 'allow' : isBotAt(id) ? 'deny' : 'leave'
     let held = applied.get(id)
     if (held !== undefined && held.agent === agent && held.mode === want) {
       if (want === 'deny') restrictComputerTools(agent, held)
@@ -768,6 +691,7 @@ export function install(rt) {
   let refreshing = false
   let refreshQueued = false
   function refreshComputer() {
+    adoptOfficialProvider()
     if (refreshing) {
       refreshQueued = true
       return
@@ -877,6 +801,9 @@ export function install(rt) {
   })
   ctx.on('tools/change', () => {
     if (stopped || selfToolOpDepth !== 0) return
+    // The plugin registers `cua_run_code` after this module starts. Adopt it
+    // before the running turn's tool list is sealed.
+    adoptOfficialProvider()
     if (refreshTimer === undefined) {
       refreshTimer = setTimeout(() => {
         refreshTimer = undefined
@@ -1879,13 +1806,11 @@ export function install(rt) {
     if (!isComputerTool(exec.name)) return next()
     await rt.load()
     const sessionId = exec.agent?.id
-    if (!isBotAt(sessionId) && !mountedByUs) return next()
+    if (!isBotAt(sessionId)) return next()
     if (!enabled() || pendingGlobalDisableCount > 0) return { kind: 'deny', reason: 'Computer use is off. The user can turn it on in Settings → Computer use.' }
     const bot = rt.botOf(rt.selfOf(sessionId))
-    if (!isBotAt(sessionId)) {
-      return { kind: 'deny', reason: 'Only Bots on the team can use the computer.' }
-    }
-    if (providerStatus.state === 'occupied') return { kind: 'deny', reason: 'Another Computer Use plugin is in use, so Bots cannot use the computer. The user can see this in Settings → Computer use.' }
+    // Tools are already hidden while the plugin is not ready. A call that still
+    // arrives is judged by the Bot's level, consent and leases.
     const level = effectiveLevelOf(bot)
     normalizeCuaExecutionArguments(exec)
     const call = classify(exec.name, exec.arguments)
@@ -2526,6 +2451,7 @@ export function install(rt) {
       const level = levelOf(bot)
       return [
         '## Using the computer',
+        '- Use cua_run_code. The Computer use plugin already connects the cua object inside that program; do not look for a separate cua tool. If the cua tool itself is in your tool list, call that instead.',
         `- Your level: ${LEVEL_LABEL[level]}.${level === 'view' ? ' You may only look: list apps and windows, read their state, take screenshots.' : level === 'background' ? ' You may read apps and operate them in the background without bringing them to the front.' : level === 'full' ? ' You may read and operate any non-protected app in the background or foreground without per-app approval.' : ' You may read apps, operate them in the background, and bring them to the front.'}`,
         '- One Bot per app at a time. If a call is refused because another Bot uses that app or the foreground, wait and try later.',
         '- After every action, look at the app again before the next one: a dispatched click or keystroke is not proof it landed. Never repeat an action without re-observing first.',
@@ -2607,11 +2533,9 @@ export function install(rt) {
             throw Object.assign(new Error('The computer-use enabled save did not run its transaction commit'), { code: 'computer/no-transaction-commit' })
           }
         }
-        if (next) {
-          void ensureProvider()
-          setProviderStatus(providerStatus.state === 'off' ? { state: 'loading' } : providerStatus)
-        } else {
-          await teardownProvider()
+        if (next) adoptOfficialProvider()
+        else {
+          releaseBotComputer()
           setProviderStatus({ state: 'off' })
         }
         refreshComputer()
@@ -2925,8 +2849,9 @@ export function install(rt) {
       case 'revoke-app':
         return revokeApp(String(body.botId ?? ''), String(body.appKey ?? ''))
       case 'provider-retry':
-        setProviderStatus({ state: 'loading' })
-        await ensureProvider()
+        await rt.load()
+        adoptOfficialProvider()
+        refreshComputer()
         return rt.computerView()
       case 'system-status': {
         const access = service('cuaAccess')
@@ -3129,9 +3054,13 @@ export function install(rt) {
     for (const { abort } of pendingGates) abort.abort(new Error('DS Bot stopped'))
     for (const held of applied.values()) liftHeld(held)
     applied.clear()
-    return teardownProvider()
+    releaseBotComputer()
   }, 'ds-bot: computer use')
 
-  // A team that already had the switch on mounts its provider as the plugin loads.
-  void rt.load().then(() => { if (enabled()) void ensureProvider() })
+  // A team that already had the switch on adopts the Computer use plugin as this module loads.
+  void rt.load().then(() => {
+    if (stopped || !enabled()) return
+    adoptOfficialProvider()
+    refreshComputer()
+  })
 }

@@ -20,6 +20,11 @@ const CUA_BACKGROUND = new Set([
   'performSecondaryAction', 'typeText', 'paste', 'pressKey', 'sendKeyEvent', 'show', 'launchApp',
 ])
 
+// The official Computer use plugin gives every non-PTC Agent `cua_run_code`. The program is
+// only the transport: the real observe/background/foreground kind is on the nested `cua`
+// call the program makes. A view-only Bot may start the program and is still refused a click.
+export const CUA_RUN_CODE = 'cua_run_code'
+
 // The Cua Driver provider serves one tool per method as `cua_driver_native__<name>`.
 export const DRIVER_PREFIX = 'cua_driver_native__'
 const DRIVER_OBSERVE = new Set([
@@ -45,6 +50,7 @@ const DRIVER_BACKGROUND = new Set([
 // Classify one call. Returns undefined for a tool computer use does not own.
 // `args` is the parsed tool-call arguments object (cua: {method, params}).
 export function classify(name, args = {}) {
+  if (name === CUA_RUN_CODE) return { provider: PROVIDERS.cua, kind: 'observe', method: CUA_RUN_CODE }
   if (name === 'cua') {
     const method = typeof args?.method === 'string' ? args.method : ''
     const kind = method === 'mouseMove'
