@@ -331,14 +331,16 @@ export function install(rt) {
     premounted = rt.plugins.mountBuiltinSlotSync?.('browser', 'builtin:readonly') === true
   }
   // A built-in target has everything it needs right here, so a slot-only reconcile brings it back.
-  // A `dsh:`/`mcp:` target needs the bundle catalog a full pass refreshes: reconciling it alone
-  // would read the empty cold-start cache, call an installed bundle unavailable and fall back. That
-  // case belongs to the full store sync (#2730 / #2787), which this change leaves alone.
+  // A `dsh:`/`mcp:`/`provider:` target needs the catalog and the installed bundles, which only a full
+  // pass loads. The store sync that would have done this fires while `plugins` is still installing
+  // (`memory` installs first and loads the store), so it is gone by the time this module can hear it.
+  // Schedule the full pass now, or a saved choice such as Chrome DevTools stays on disk and the panel
+  // shows the read-only default.
   const savedTarget = rt.plugins?.desiredSlotTarget?.('browser')
-  if (!premounted && typeof savedTarget === 'string' && savedTarget.startsWith('builtin:')) {
-    // The store sync that would have done this fires while `plugins` is still installing (`memory`
-    // installs first and loads the store), so it is gone by now.
-    const reconciled = rt.plugins?.reconcileSlot?.('browser')
+  if (!premounted && typeof savedTarget === 'string') {
+    const reconciled = savedTarget.startsWith('builtin:')
+      ? rt.plugins?.reconcileSlot?.('browser')
+      : rt.plugins?.reconcileAll?.()
     if (reconciled !== undefined) {
       void reconciled.catch(error => rt.warn?.('ds-bot: the browser slot did not come back as saved: %s', error))
     }
