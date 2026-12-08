@@ -340,12 +340,6 @@ export interface HostRuntime {
   closeLocalAgentSession: any
   /** @owner src/host/handoffs.js */
   closeWork: any
-  /** @owner src/host/cloud-auth.js */
-  cloudAuthEndpoint: any
-  /** @owner src/host/cloud-auth.js */
-  cloudAuthToken: any
-  /** @owner src/host/cloud-auth.js */
-  cloudAuthView: any
   /** @owner src/host/computer/index.js */
   computerEndpoint: any
   /** @owner src/host/computer/index.js */
@@ -1113,8 +1107,6 @@ export interface HostRuntime {
   /** @owner src/host/phone.js */
   phoneEndpoint: any
   /** @owner src/host/phone.js */
-  phoneOnCloudAuthChanged: any
-  /** @owner src/host/phone.js */
   phoneServe: any
   /** @owner src/host/phone.js */
   phoneView: any
@@ -1808,8 +1800,6 @@ export interface HostRuntime {
   // Documented external / host / test injection seams
   /** @externalHook test timing override in capabilities.js */
   capabilityEnsureTimeoutMs?: any
-  /** @externalHook test/host fetch override in cloud-auth.js */
-  cloudAuthFetch?: any
   /** @externalHook desktop/test PDF converter hook in workspace-panel.js */
   convertOfficeToPdf?: any
   /** @externalHook test backoff override in dsh-adapter.js */

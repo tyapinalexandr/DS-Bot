@@ -9,7 +9,7 @@ import { RelayTransport, RpcClient, SecureTransport, deviceIdFor, generateKeyPai
 import { startRelayServer } from '../../link/server/server.ts'
 import { fakeContext } from './fake-ctx.js'
 import { makeFakeTailscale, rejectServeWrites } from './fake-tailscale.js'
-import { BROWSER_ALLOWED, DEFAULT_SERVER, install as installPhone, remoteAccessError, resolveRelayCloudIssuer } from '../src/host/phone.js'
+import { BROWSER_ALLOWED, DEFAULT_SERVER, install as installPhone, remoteAccessError } from '../src/host/phone.js'
 import { COMPUTER_ONLY_ENDPOINTS, COMPUTER_ONLY_PREFIXES, TEAM_COMPUTER_PREFIX_EXCEPTIONS, TEAM_ENDPOINTS, isClassifiedEndpoint, isComputerOnlyEndpoint, isTeamEndpoint } from '../src/shared/remote-endpoints.js'
 
 const TEAM = {
@@ -872,16 +872,3 @@ test('phone link coalesces rapid stream text deltas and flushes strictly before 
   assert.equal(deltas.map(ev => ev.text).join(''), 'x'.repeat(80), 'all text preserved in exact order before end')
 })
 
-test('resolveRelayCloudIssuer caches HTTP 404 responses for /v1/auth-info', async () => {
-  const cache = new Map()
-  let hits = 0
-  const fetch404 = async () => {
-    hits += 1
-    return new Response(null, { status: 404 })
-  }
-  const first = await resolveRelayCloudIssuer('wss://relay.dsbot.app/v1/link', { fetchFn: fetch404, cache })
-  const second = await resolveRelayCloudIssuer('wss://relay.dsbot.app/v1/link', { fetchFn: fetch404, cache })
-  assert.equal(first, 'https://auth.dsbot.app')
-  assert.equal(second, 'https://auth.dsbot.app')
-  assert.equal(hits, 1, '404 auth-info response should be cached across reconnects')
-})

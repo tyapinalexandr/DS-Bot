@@ -43,20 +43,10 @@ import {
   validateSshTarget,
 } from './phone-transports.js'
 import { BROWSER_ALLOWED } from '../shared/browser-endpoints.js'
-import {
-  DEFAULT_CLOUD_AUTH_ISSUER,
-  canSendCloudTokenToRelay,
-  isOfficialRelayUrl,
-  isRelayTrustedForIssuer,
-  normalizeStrictIssuer,
-  relayAuthInfoUrl,
-} from '../shared/cloud-auth-issuer.js'
 import { computerOnlyError, unclassifiedRemoteError } from '../shared/remote-endpoints.js'
 
 const FILE = 'phone.json'
 const PHONE_MODES = new Set(['official', 'custom-relay', 'tailscale', 'ssh'])
-const AUTH_INFO_CACHE_MS = 30_000
-const AUTH_INFO_TIMEOUT_MS = 5_000
 const STREAM_COALESCE_MS = 50
 const STREAM_COALESCE_MAX_CHARS = 4096
 const MAX_PUSH_QUEUE = 16
@@ -65,80 +55,7 @@ const PUSH_TEXT_MAX_BYTES = 600
 const PUSH_NAME_MAX_BYTES = 120
 const PUSH_HOST_MAX_BYTES = 80
 export const DEFAULT_SERVER = `wss://relay.dsbot.app${LINK_PATH}`
-export { BROWSER_ALLOWED, canSendCloudTokenToRelay, isRelayTrustedForIssuer, relayAuthInfoUrl }
-
-async function fetchIssuerTrustedRelays(authIssuer, { fetchFn = fetch, cache, now = () => Date.now() } = {}) {
-  const key = `trusted:${authIssuer}`
-  if (cache) {
-    const cached = cache.get(key)
-    if (cached && now() - cached.at < AUTH_INFO_CACHE_MS) return cached.relays
-  }
-  try {
-    const res = await fetchFn(`${authIssuer}/v1/providers`, {
-      headers: { accept: 'application/json' },
-      signal: AbortSignal.timeout(AUTH_INFO_TIMEOUT_MS),
-    })
-    if (res.ok) {
-      const json = await res.json().catch(() => null)
-      const relays = Array.isArray(json?.trustedRelays)
-        ? json.trustedRelays.map(entry => normalizeStrictIssuer(entry)).filter(Boolean)
-        : []
-      cache?.set(key, { at: now(), relays })
-      return relays
-    }
-  } catch { /* fail closed: no extra trusted relays */ }
-  return []
-}
-
-export async function resolveRelayCloudIssuer(rawUrl, { fetchFn = fetch, bypassCache = false, cache, now = () => Date.now(), sessionIssuer } = {}) {
-  const infoUrl = relayAuthInfoUrl(rawUrl)
-  if (!infoUrl) return null
-  const normalizedSession = sessionIssuer !== undefined ? normalizeStrictIssuer(sessionIssuer) : null
-  if (sessionIssuer !== undefined && normalizedSession === null) return null
-  const cacheKey = normalizedSession ? `${infoUrl}|${normalizedSession}` : infoUrl
-  if (!bypassCache && cache) {
-    const cached = cache.get(cacheKey)
-    if (cached && now() - cached.at < AUTH_INFO_CACHE_MS) return cached.issuer
-  }
-  try {
-    const res = await fetchFn(infoUrl, {
-      headers: { accept: 'application/json' },
-      signal: AbortSignal.timeout(AUTH_INFO_TIMEOUT_MS),
-    })
-    if (res.ok) {
-      const json = await res.json().catch(() => null)
-      const mode = json?.authMode === 'required' || json?.authMode === 'optional' ? json.authMode : 'off'
-      const advertisedIssuer = mode === 'off' ? null : normalizeStrictIssuer(json?.authIssuer)
-      let trustedIssuer = null
-      if (advertisedIssuer !== null && (normalizedSession === null || advertisedIssuer === normalizedSession)) {
-        if (isRelayTrustedForIssuer(rawUrl, advertisedIssuer)) {
-          trustedIssuer = advertisedIssuer
-        } else {
-          // Relay claims an issuer on a different origin/host: verify directly with the
-          // authoritative issuer's /v1/providers trustedRelays list before trusting it.
-          const relays = await fetchIssuerTrustedRelays(advertisedIssuer, { fetchFn, cache, now })
-          if (isRelayTrustedForIssuer(rawUrl, advertisedIssuer, relays)) {
-            trustedIssuer = advertisedIssuer
-          }
-        }
-      }
-      cache?.set(cacheKey, { at: now(), issuer: trustedIssuer })
-      return trustedIssuer
-    }
-    if (res.status === 404 || res.status === 405) {
-      await res.body?.cancel?.().catch(() => {})
-      const fallback = isOfficialRelayUrl(rawUrl) && (normalizedSession === null || normalizedSession === DEFAULT_CLOUD_AUTH_ISSUER)
-        ? DEFAULT_CLOUD_AUTH_ISSUER
-        : null
-      cache?.set(cacheKey, { at: now(), issuer: fallback })
-      return fallback
-    }
-  } catch { /* fall through to fail-closed / official-relay fallback */ }
-  if (isOfficialRelayUrl(rawUrl) && (normalizedSession === null || normalizedSession === DEFAULT_CLOUD_AUTH_ISSUER)) {
-    return DEFAULT_CLOUD_AUTH_ISSUER
-  }
-  return null
-}
+export { BROWSER_ALLOWED }
 
 function trimUtf8(value, maxBytes) {
   const str = String(value ?? '')
@@ -238,11 +155,10 @@ const invalid = message => Object.assign(new Error(message), { code: 'bot/invali
 export function remoteState(state, { browser = false } = {}) {
   if (!state || typeof state !== 'object') return state
   let next = state
-  if (Object.hasOwn(next, 'userQuestions') || Object.hasOwn(next, 'sessionQueues') || Object.hasOwn(next, 'cloudAuth')) {
+  if (Object.hasOwn(next, 'userQuestions') || Object.hasOwn(next, 'sessionQueues')) {
     next = { ...next }
     delete next.userQuestions
     delete next.sessionQueues
-    delete next.cloudAuth
   }
   if (next.phone && typeof next.phone === 'object') {
     const phone = { ...next.phone }
@@ -758,7 +674,6 @@ export function install(rt, {
     }, wait)
     directRetryTimer.unref?.()
   }
-  const authInfoCache = new Map()
   const stop = ({ resetRetry = true } = {}) => {
     runGen += 1
     clearDirectRetry()
@@ -820,28 +735,12 @@ export function install(rt, {
       rt.notifyLive?.()
       return
     }
-    const allowCloudToken = canSendCloudTokenToRelay(targetServer)
     link = new HostLink({
       ...commonHandlers(myGen),
       url: targetServer,
       accessToken: data.accessToken,
-      ...(allowCloudToken ? {
-        getAccountToken: async (opts) => {
-          const view = rt.cloudAuthView?.()
-          if (!view?.signedIn || !view.issuer) return undefined
-          const expectedIssuer = await resolveRelayCloudIssuer(targetServer, {
-            fetchFn: fetchFn ?? fetch,
-            bypassCache: opts?.forceRefresh === true,
-            cache: authInfoCache,
-            sessionIssuer: view.issuer,
-          })
-          if (!expectedIssuer || expectedIssuer !== view.issuer) return undefined
-          return rt.cloudAuthToken?.({ ...opts, issuer: expectedIssuer })
-        },
-      } : {}),
       onAuthError: () => {
         if (myGen !== runGen) return
-        authInfoCache.clear()
         rt.notifyLive?.()
       },
     })
@@ -1097,15 +996,6 @@ export function install(rt, {
     } else if (mode === 'ssh') {
       startSshLink(myGen)
     }
-  }
-
-  rt.phoneOnCloudAuthChanged = () => {
-    authInfoCache.clear()
-    if (link === null) return
-    // Tear down and immediately reconnect whether signing in, switching accounts,
-    // or signing out so optional-mode sessions upgrade/downgrade and mid-handshake
-    // attempts never stall behind backoff.
-    link.reconnectNow()
   }
 
   const combinedStatus = () => {
