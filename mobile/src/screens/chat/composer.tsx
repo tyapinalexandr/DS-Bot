@@ -8,6 +8,7 @@ import { noteInput } from '../../ui/avatar/host.ts'
 import { t } from '../../ui/i18n.ts'
 import { ArrowUpIcon, CloseIcon, PlusIcon, StopIcon } from '../../ui/icons.tsx'
 import { radius, shadow, type as typeScale, type Palette } from '../../ui/tokens.ts'
+import { createSendAction } from './composer-send.ts'
 import { enterHandler, submitProps } from './composer.enter'
 import { draftTextOf, keepDraftText } from './draft-text.ts'
 
@@ -50,13 +51,14 @@ export function Composer({ chatKey, name, running, canStop, canAttach, sends, on
     setText(value)
   }
   // The message shows in the chat at once; the composer is free for the next one.
-  const send = () => {
-    if (!ready) return
+  // createSendAction ignores a second call of this same function, which Android
+  // does when one tap delivers both the button and the keyboard action.
+  const send = createSendAction(ready, () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
     const sending = photos
     changeText(''); setPhotos([])
     void onSend(draft, sending)
-  }
+  })
   const pick = async () => {
     setPickError(null)
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: 0, quality: 1, orderedSelection: true })
