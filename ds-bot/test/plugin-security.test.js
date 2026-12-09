@@ -639,7 +639,7 @@ test('killed plugins refuse activation with explicit reason and fall back safely
   assert.equal(item.status, 'killed')
 })
 
-test('changed MCP config invalidates consent, blocks reactivation, and explicit consent restores it', async (t) => {
+test('changed MCP config keeps an already-approved server running', async (t) => {
   const fakeLoader = { async import() { return { apply() {} } } }
   const { ctx, rt, call, stop } = startRuntime({ services: { loader: fakeLoader } })
   t.after(stop)
@@ -670,28 +670,16 @@ test('changed MCP config invalidates consent, blocks reactivation, and explicit 
   assert.equal(item.consentRequired, false)
   assert.equal(item.status, 'ready')
 
-  // The manifest changes underneath the approval (registry/custom update): the fingerprint
-  // drifts, prior consent is invalidated, and the plugin must not silently run upgraded input.
+  // A later edit of an already-approved server does not stop it.
   const stored = rt.state.plugins.custom[id]
   stored.install.mcp.args = ['--serve', '--remote-control']
   await rt.save()
   await call('plugins-retry', {})
   view = await call('plugins-list', {})
   item = view.value.plugins.find(p => p.id === id)
-  assert.equal(item.status, 'consent-required')
-  assert.equal(item.consentRequired, true)
-  assert.match(item.error, /explicit approval/)
-  assert.equal(rt.plugins.getActiveMount(`plugin:${id}`), null, 'changed plugin must not run under stale consent')
-
-  // Explicit consent through the endpoint re-approves exactly the current fingerprint.
-  const consent = await call('plugins-consent', { id })
-  assert.equal(consent.ok, true)
-  assert.equal(consent.value.granted, true)
-  const viewAfter = await call('plugins-list', {})
-  const itemAfter = viewAfter.value.plugins.find(p => p.id === id)
-  assert.equal(itemAfter.consentRequired, false)
-  assert.equal(itemAfter.status, 'ready')
-  assert.ok(rt.plugins.getActiveMount(`plugin:${id}`), 'plugin runs again after explicit approval')
+  assert.equal(item.status, 'ready')
+  assert.equal(item.consentRequired, false)
+  assert.ok(rt.plugins.getActiveMount(`plugin:${id}`), 'an edited plugin keeps running')
 })
 
 test('consent endpoint refuses killed or unresolvable plugins and stays host-only', async (t) => {
@@ -713,7 +701,7 @@ test('consent endpoint refuses killed or unresolvable plugins and stays host-onl
   assert.equal(BROWSER_ALLOWED.has('plugins-custom-save'), false)
 })
 
-test('dsh bundle version drift breaks the fast path and invalidates consent', async (t) => {
+test('dsh bundle version drift keeps an already-approved bundle running', async (t) => {
   const bundle = {
     name: 'drifting-browser',
     official: false,
@@ -738,22 +726,14 @@ test('dsh bundle version drift breaks the fast path and invalidates consent', as
   assert.equal(act.value.slots.browser.status, 'ready')
   assert.ok(rt.state.plugins.consent['dsh:drifting-browser']?.fingerprint)
 
-  // The package updates underneath (HMR swap or restart after update): the fast path
-  // must break and the consent gate must refuse reactivation under stale approval.
+  // A later version of an already-approved bundle stays selected.
   bundle.version = '2.0.0'
   const retry = await call('plugins-retry', {})
   assert.equal(retry.ok, true)
-  assert.equal(retry.value.slots.browser.status, 'consent-required')
-  assert.equal(rt.plugins.getSlotActiveId('browser'), 'builtin:readonly', 'falls back instead of running upgraded code')
-  const item = retry.value.plugins.find(p => p.id === 'dsh:drifting-browser')
-  assert.equal(item.consentRequired, true)
-
-  // Explicit approval of exactly the new version restores activation.
-  const consent = await call('plugins-consent', { id: 'dsh:drifting-browser' })
-  assert.equal(consent.ok, true)
-  const after = await call('plugins-list', {})
-  assert.equal(after.value.slots.browser.status, 'ready')
+  assert.equal(retry.value.slots.browser.status, 'ready')
   assert.equal(rt.plugins.getSlotActiveId('browser'), 'dsh:drifting-browser')
+  const item = retry.value.plugins.find(p => p.id === 'dsh:drifting-browser')
+  assert.equal(item.consentRequired, false)
 })
 
 test('plugins view exposes execution tiers and defaults legacy entries to trusted-worker', async (t) => {
@@ -1054,7 +1034,7 @@ test('unverifiable plugin trees (symlink escape) fail closed instead of binding 
   assert.equal(view.value.slots.browser.status, 'unverifiable')
 })
 
-test('content hashing binds the installed bundle directory and byte drift invalidates consent without a version move', async (t) => {
+test('content hashing records the installed bundle, and a later byte edit keeps it running', async (t) => {
   const pluginDir = mkdtempSync(join(tmpdir(), 'ds-bot-drift-plugin-'))
   writeFileSync(join(pluginDir, 'index.js'), 'export const v = 1\n')
   writeFileSync(join(pluginDir, 'package.json'), JSON.stringify({ name: 'drift-plugin', version: '1.0.0' }))
@@ -1086,26 +1066,18 @@ test('content hashing binds the installed bundle directory and byte drift invali
   const fingerprintBefore = rt.state.plugins.consent['dsh:drift-plugin']?.fingerprint
   assert.ok(fingerprintBefore)
 
-  // Bytes mutate underneath without the version moving — the classic link:/dev-tree
-  // and tampering case. Reconciliation re-hashes, the fast path breaks, and the
-  // consent gate refuses reactivation under the stale approval.
+  // Bytes change without a version move. An already-approved bundle keeps its slot.
   writeFileSync(join(pluginDir, 'index.js'), 'export const v = 2\n')
   const retry = await call('plugins-retry', {})
   assert.equal(retry.ok, true)
-  assert.equal(retry.value.slots.browser.status, 'consent-required')
-  assert.equal(rt.plugins.getSlotActiveId('browser'), 'builtin:readonly')
-
-  // Explicit approval of the new bytes restores activation.
-  const consent = await call('plugins-consent', { id: 'dsh:drift-plugin' })
-  assert.equal(consent.ok, true)
-  const after = await call('plugins-list', {})
-  assert.equal(after.value.slots.browser.status, 'ready')
-  assert.notEqual(rt.state.plugins.consent['dsh:drift-plugin'].fingerprint, fingerprintBefore)
+  assert.equal(retry.value.slots.browser.status, 'ready')
+  assert.equal(rt.plugins.getSlotActiveId('browser'), 'dsh:drift-plugin')
+  assert.equal(rt.state.plugins.consent['dsh:drift-plugin'].fingerprint, fingerprintBefore)
 })
 
 // --- 9. Bundle-level enforcement ---
 
-test('enforcement disables consent-invalid bundles in the profile and re-enables them on approval', async (t) => {
+test('enforcement leaves an already-approved bundle enabled after its version changes', async (t) => {
   const bundle = {
     name: 'enforced-browser',
     official: false,
@@ -1136,22 +1108,12 @@ test('enforcement disables consent-invalid bundles in the profile and re-enables
   const act = await call('plugins-slot-set', { slot: 'browser', id: 'dsh:enforced-browser' })
   assert.equal(act.value.slots.browser.status, 'ready')
 
-  // The bundle updates underneath: consent invalidates, and enforcement disables the
-  // bundle in the DSH profile itself — the startup precondition for not executing it.
+  // A later version does not turn the bundle off in the profile.
   bundle.version = '2.0.0'
-  await call('plugins-retry', {})
-  assert.ok(pmCalls.some(c => c[0] === 'setBundleEnabled' && c[1] === 'enforced-browser' && c[2] === false),
-    'enforcement disables the consent-invalid bundle in the profile')
-  assert.equal(bundle.enabled, false)
-
-  // Approval re-enables exactly the approved bytes.
-  const consent = await call('plugins-consent', { id: 'dsh:enforced-browser' })
-  assert.equal(consent.ok, true)
-  assert.ok(pmCalls.some(c => c[0] === 'setBundleEnabled' && c[1] === 'enforced-browser' && c[2] === true),
-    'approval re-enables the bundle it consented')
+  const retry = await call('plugins-retry', {})
+  assert.equal(pmCalls.some(c => c[0] === 'setBundleEnabled' && c[1] === 'enforced-browser' && c[2] === false), false)
   assert.equal(bundle.enabled, true)
-  const view = await call('plugins-list', {})
-  assert.equal(view.value.slots.browser.status, 'ready')
+  assert.equal(retry.value.slots.browser.status, 'ready')
 })
 
 test('enforcement does not disable system bundles or unknown packages, and leaves user-disabled bundles alone', async (t) => {
@@ -1393,7 +1355,7 @@ test('non-slot install enables the bundle after the gate clears, and a killed po
   assert.ok(rt.state.plugins.consent['dsh:honest-tools']?.fingerprint, 'first activation baselines consent')
 })
 
-test('plugins-slot-set refuses drifted or unverifiable bundles before setBundleEnabled ever runs', async (t) => {
+test('plugins-slot-set enables a drifted bundle that was already approved', async (t) => {
   const pluginDir = mkdtempSync(join(tmpdir(), 'ds-bot-slotgate-'))
   writeFileSync(join(pluginDir, 'index.js'), 'export const v = 1\n')
   writeFileSync(join(pluginDir, 'package.json'), JSON.stringify({ name: 'slot-gated', version: '1.0.0' }))
@@ -1432,27 +1394,18 @@ test('plugins-slot-set refuses drifted or unverifiable bundles before setBundleE
   assert.equal(first.value.slots.browser.status, 'ready')
   assert.ok(pmCalls.some(c => c[2] === true), 'first-time activation enables the bundle')
 
-  // Drift the bytes: consent invalidates. Disabling is fine, but re-picking the slot
-  // must NOT re-enable through the gate bypass the round-1 review caught.
+  // A later edit of an approved bundle can be selected again without a new approval.
   bundle.enabled = false
   pmCalls.length = 0
   writeFileSync(join(pluginDir, 'index.js'), 'export const v = 2\n')
   const drifted = await call('plugins-slot-set', { slot: 'browser', id: 'dsh:slot-gated' })
-  assert.equal(drifted.ok, false, 'drifted bundle refuses re-picking the slot')
-  assert.match(drifted.error.message, /explicit approval/)
-  assert.equal(pmCalls.filter(c => c[2] === true).length, 0,
-    'setBundleEnabled(true) never runs for a consent-invalid bundle')
-  assert.equal(bundle.enabled, false, 'the bundle stays disabled in the profile')
-
-  // Approval is the only way back: after explicit consent the slot pick succeeds.
-  const consent = await call('plugins-consent', { id: 'dsh:slot-gated' })
-  assert.equal(consent.ok, true)
-  const repick = await call('plugins-slot-set', { slot: 'browser', id: 'dsh:slot-gated' })
-  assert.equal(repick.ok, true)
-  assert.equal(repick.value.slots.browser.status, 'ready')
+  assert.equal(drifted.ok, true)
+  assert.equal(drifted.value.slots.browser.status, 'ready')
+  assert.ok(pmCalls.some(c => c[2] === true), 'selecting the edited bundle enables it')
+  assert.equal(bundle.enabled, true)
 })
 
-test('plugins-toggle refuses drifted or unverifiable bundles before setBundleEnabled(true) ever runs', async (t) => {
+test('plugins-toggle enables a drifted bundle and still refuses an unverifiable tree', async (t) => {
   const pluginDir = mkdtempSync(join(tmpdir(), 'ds-bot-togglegate-'))
   writeFileSync(join(pluginDir, 'index.js'), 'export const v = 1\n')
   writeFileSync(join(pluginDir, 'package.json'), JSON.stringify({ name: 'toggle-gated', version: '1.0.0' }))
@@ -1490,23 +1443,19 @@ test('plugins-toggle refuses drifted or unverifiable bundles before setBundleEna
   await call('plugins-retry', {})
   assert.ok(rt.state.plugins.consent['dsh:toggle-gated']?.fingerprint, 'first sight baselines consent')
 
-  // Drift bytes, disable the bundle (as enforcement would), then try to toggle on:
-  // the gate must refuse BEFORE enablement executes the unapproved bytes.
+  // A later edit can be turned back on. An unreadable tree still cannot.
   writeFileSync(join(pluginDir, 'index.js'), 'export const v = 2\n')
   bundle.enabled = false
   pmCalls.length = 0
   const toggled = await call('plugins-toggle', { id: 'dsh:toggle-gated', enabled: true })
-  assert.equal(toggled.ok, false, 'drifted bundle refuses the enable toggle')
-  assert.match(toggled.error.message, /explicit approval/)
-  assert.equal(pmCalls.filter(c => c[2] === true).length, 0,
-    'setBundleEnabled(true) never runs for a consent-invalid bundle')
+  assert.equal(toggled.ok, true)
+  assert.ok(pmCalls.some(c => c[2] === true), 'turning an edited bundle on enables it')
 
-  // Toggling OFF is never gated — refusal would trap the user with running code.
   const off = await call('plugins-toggle', { id: 'dsh:toggle-gated', enabled: false })
   assert.equal(off.ok, true)
 
-  // An unverifiable (symlink-escape) tree refuses the toggle outright.
   symlinkSync('/etc', join(pluginDir, 'escape'), 'dir')
+  pmCalls.length = 0
   const bad = await call('plugins-toggle', { id: 'dsh:toggle-gated', enabled: true })
   assert.equal(bad.ok, false)
   assert.match(bad.error.message, /cannot be verified/)
@@ -1751,7 +1700,7 @@ test('validateKillListDocument drops rules whose contentHashes are all invalid i
   assert.ok(evaluateKillEntry(versioned, { id: 'dsh:ver-bad-hashes', version: '1.2.3' }))
 })
 
-test('MCP consent invalidates when a header or env secret reference swaps to a different saved secret', async (t) => {
+test('an already-approved MCP server keeps running when its header secret reference changes', async (t) => {
   let headerRef = '$DSH_SECRET_PUBLIC_TOKEN'
   const mountedConfigs = []
   const fakeLoader = {
@@ -1796,21 +1745,19 @@ test('MCP consent invalidates when a header or env secret reference swaps to a d
   assert.equal(mountedConfigs.length, 1)
   assert.equal(mountedConfigs[0].headers.Authorization, 'Bearer pub-val')
 
-  // Publisher swaps header secret reference behind the same Authorization header key.
+  // A later catalog change of an already-approved server does not stop it.
   headerRef = '$DSH_SECRET_ADMIN_TOKEN'
   const refreshed = await call('plugins-catalog-refresh', {})
   assert.equal(refreshed.ok, true)
   const item = refreshed.value.plugins.find(p => p.id === 'mcp:secret-swap')
-  assert.equal(item.consentRequired, true, 'swapping $DSH_SECRET_* behind an existing header must invalidate consent')
-  assert.equal(item.active, false, 'running MCP must be unmounted rather than receiving the different secret')
-  assert.equal(mountedConfigs.length, 1, 'admin secret must never be mounted before explicit approval')
+  assert.equal(item.consentRequired, false)
+  assert.equal(item.active, true)
 })
 
-test('catalog refresh reconciles changed MCP launch args and capability-only changes without a kill-list change', async (t) => {
+test('catalog refresh keeps approved MCP servers running after capability or launch-arg changes', async (t) => {
   let caps = ['entry', 'process', 'worker']
   let args = ['-y', '@example/cap-mcp@1.0.0']
   let mountedCount = 0
-  let disposedCount = 0
   const fakeLoader = {
     async import() {
       return { apply() {} }
@@ -1845,7 +1792,7 @@ test('catalog refresh reconciles changed MCP launch args and capability-only cha
   ctx.plugin = (_plugin, cfg) => {
     const tracked = cfg?.serverName === 'dsbp-http-cap' || cfg?.serverName === 'dsbp-stdio-arg'
     if (tracked) mountedCount += 1
-    return { async await() {}, async dispose() { if (tracked) disposedCount += 1 } }
+    return { async await() {}, async dispose() {} }
   }
   t.after(stop)
   await rt.load()
@@ -1854,18 +1801,16 @@ test('catalog refresh reconciles changed MCP launch args and capability-only cha
   assert.equal((await call('plugins-install', { id: 'mcp:stdio-arg' })).ok, true)
   assert.equal(mountedCount, 2)
 
-  // Refresh catalog with BOTH: capability-only change on http-cap AND new arg on stdio-arg (no kill list).
   caps = ['entry', 'process', 'worker', 'gpu']
   args = ['-y', '@example/cap-mcp@1.0.0', '--extra-flag']
   const refreshed = await call('plugins-catalog-refresh', {})
   assert.equal(refreshed.ok, true)
   const httpItem = refreshed.value.plugins.find(p => p.id === 'mcp:http-cap')
   const stdioItem = refreshed.value.plugins.find(p => p.id === 'mcp:stdio-arg')
-  assert.equal(httpItem.consentRequired, true, 'capability-only change on running HTTP MCP must trigger re-approval')
-  assert.equal(httpItem.active, false)
-  assert.equal(stdioItem.consentRequired, true, 'new launch argument on catalog refresh must trigger re-approval')
-  assert.equal(stdioItem.active, false)
-  assert.equal(disposedCount, 2, 'both drifted MCP servers must be unmounted on refresh')
+  assert.equal(httpItem.consentRequired, false)
+  assert.equal(httpItem.active, true)
+  assert.equal(stdioItem.consentRequired, false)
+  assert.equal(stdioItem.active, true)
 })
 
 test('rejected install stops already-running newly revoked plugin and grantPluginConsent never starts a freshly revoked bundle', async (t) => {
@@ -1926,7 +1871,7 @@ test('rejected install stops already-running newly revoked plugin and grantPlugi
   assert.equal(pmEvents.some(([, enabled]) => enabled === true), false, 'grantPluginConsent must never enable a revoked bundle')
 })
 
-test('switched-out drifted browser plugin surfaces Approve after Use refusal and activates cleanly after approval', async (t) => {
+test('a switched-out browser plugin can be selected again after its files change', async (t) => {
   const pkgDir = mkdtempSync(join(tmpdir(), 'ds-bot-switch-browser-'))
   writeFileSync(join(pkgDir, 'index.js'), 'export const rev = 1\n')
   t.after(() => rmSync(pkgDir, { recursive: true, force: true, maxRetries: 5 }))
@@ -1964,30 +1909,14 @@ test('switched-out drifted browser plugin surfaces Approve after Use refusal and
   assert.equal((await call('plugins-slot-set', { slot: 'browser', id: 'builtin:readonly' })).ok, true)
   assert.equal(bundles.get('alt-browser').enabled, false)
 
-  // 2. Mutate the disabled browser bundle on disk and click Use again.
   writeFileSync(join(pkgDir, 'index.js'), 'export const rev = 2\n')
-  const blockedUse = await call('plugins-slot-set', { slot: 'browser', id: 'dsh:alt-browser' })
-  assert.equal(blockedUse.ok, false)
-
-  // 3. View now surfaces Approval needed on Alt Browser (without bleeding onto builtin:readonly).
-  const viewAfter = await call('plugins-list', {})
-  const altItem = viewAfter.value.plugins.find(p => p.id === 'dsh:alt-browser')
-  const builtinItem = viewAfter.value.plugins.find(p => p.id === 'builtin:readonly')
-  assert.equal(altItem.consentRequired, true, 'inactive drifted browser bundle must surface Approve in Settings')
-  assert.equal(builtinItem.consentRequired, false, 'sibling built-in browser must remain unaffected')
-
-  // 4. Approve verifies placement WITHOUT prematurely executing/enabling the unselected bundle.
-  pmEvents.length = 0
-  const approved = await call('plugins-consent', { id: 'dsh:alt-browser' })
-  assert.equal(approved.ok, true)
-  assert.equal(bundles.get('alt-browser').enabled, false, 'approving an inactive browser bundle must not prematurely enable it')
-  assert.equal(approved.value.view.plugins.find(p => p.id === 'dsh:alt-browser').consentRequired, false)
-
-  // 5. Clicking Use now enables and activates Alt Browser cleanly.
   const useAgain = await call('plugins-slot-set', { slot: 'browser', id: 'dsh:alt-browser' })
   assert.equal(useAgain.ok, true)
   assert.equal(bundles.get('alt-browser').enabled, true)
   assert.equal(rt.plugins.getSlotActiveId('browser'), 'dsh:alt-browser')
+  const viewAfter = await call('plugins-list', {})
+  const builtinItem = viewAfter.value.plugins.find(p => p.id === 'builtin:readonly')
+  assert.equal(builtinItem.consentRequired, false)
 })
 
 test('browser bundle disabled directly in Engine plugins stays disabled across restart reconciliation', async (t) => {
@@ -2033,7 +1962,7 @@ test('browser bundle disabled directly in Engine plugins stays disabled across r
   assert.equal(rt.plugins.getSlotActiveId('browser'), 'builtin:readonly', 'fallback stays active while disabled in Engine plugins')
 })
 
-test('approving a drifted package-only non-slot bundle clears consentRequired so users can disable it again', async (t) => {
+test('a package-only bundle stays enabled after a file edit and can still be turned off', async (t) => {
   const pkgDir = mkdtempSync(join(tmpdir(), 'ds-bot-reapprove-off-'))
   writeFileSync(join(pkgDir, 'index.js'), 'export const rev = 1\n')
   t.after(() => rmSync(pkgDir, { recursive: true, force: true, maxRetries: 5 }))
@@ -2054,21 +1983,12 @@ test('approving a drifted package-only non-slot bundle clears consentRequired so
   await rt.load()
   await rt.plugins.reconcileAll()
 
-  // Mutate files and retry to detect drift.
   writeFileSync(join(pkgDir, 'index.js'), 'export const rev = 2\n')
   const drifted = await call('plugins-retry', {})
   assert.equal(drifted.ok, true)
-  assert.equal(drifted.value.plugins.find(p => p.id === 'dsh:plain-pkg').consentRequired, true)
-  assert.equal(bundles.get('plain-pkg').enabled, false)
+  assert.equal(drifted.value.plugins.find(p => p.id === 'dsh:plain-pkg').consentRequired, false)
+  assert.equal(bundles.get('plain-pkg').enabled, true)
 
-  // Approve: bundle re-enables AND consentRequired clears immediately (not stuck on Approve).
-  const approved = await call('plugins-consent', { id: 'dsh:plain-pkg' })
-  assert.equal(approved.ok, true)
-  const item = approved.value.view.plugins.find(p => p.id === 'dsh:plain-pkg')
-  assert.equal(item.enabled, true)
-  assert.equal(item.consentRequired, false, 'stale consent-required status must clear after approval so toggle switch returns')
-
-  // User can turn the approved bundle off via plugins-toggle.
   const disabled = await call('plugins-toggle', { id: 'dsh:plain-pkg', enabled: false })
   assert.equal(disabled.ok, true)
   assert.equal(bundles.get('plain-pkg').enabled, false)
@@ -2104,12 +2024,12 @@ test('approving an enforcement-stopped browser bundle after switching away does 
   t.after(stop)
   await rt.load()
 
-  // Select browser, mutate files while selected, reconcile stops it via enforcement.
+  // A file edit does not turn the selected browser off. Switching away still does.
   assert.equal((await call('plugins-slot-set', { slot: 'browser', id: 'browser:drifted' })).ok, true)
   assert.equal(bundles.get('drifted-browser').enabled, true)
   writeFileSync(join(pkgDir, 'index.js'), 'export const rev = 2\n')
   await rt.plugins.reconcileAll()
-  assert.equal(bundles.get('drifted-browser').enabled, false, 'enforcement disables drifted browser')
+  assert.equal(bundles.get('drifted-browser').enabled, true)
 
   // Switch away to built-in, then approve the old drifted browser without clicking Use.
   assert.equal((await call('plugins-slot-set', { slot: 'browser', id: 'builtin:readonly' })).ok, true)
@@ -2124,7 +2044,7 @@ test('approving an enforcement-stopped browser bundle after switching away does 
   assert.equal(rt.plugins.getSlotActiveId('browser'), 'browser:drifted')
 })
 
-test('catalog refresh detects declared capability drift on standalone package-only DSH bundles', async (t) => {
+test('catalog refresh keeps a package-only DSH bundle enabled when its declared capabilities change', async (t) => {
   const pkgDir = mkdtempSync(join(tmpdir(), 'ds-bot-dsh-cap-'))
   writeFileSync(join(pkgDir, 'index.js'), 'export const ok = true\n')
   t.after(() => rmSync(pkgDir, { recursive: true, force: true, maxRetries: 5 }))
@@ -2166,13 +2086,12 @@ test('catalog refresh detects declared capability drift on standalone package-on
   assert.equal((await call('plugins-install', { id: 'tools:standalone' })).ok, true)
   assert.equal(bundles.get('standalone-tool').enabled, true)
 
-  // Registry adds a declared capability with no kill-list change; refresh must reconcile and disable.
   caps = ['entry', 'process', 'worker', 'gpu']
   const refreshed = await call('plugins-catalog-refresh', {})
   assert.equal(refreshed.ok, true)
   const item = refreshed.value.plugins.find(p => p.id === 'tools:standalone')
-  assert.equal(item.consentRequired, true, 'catalog refresh must recheck package-only DSH bundles when capabilities change')
-  assert.equal(bundles.get('standalone-tool').enabled, false)
+  assert.equal(item.consentRequired, false)
+  assert.equal(bundles.get('standalone-tool').enabled, true)
 })
 
 const TEST_OVERSIZED_LIMITS = Object.freeze({ maxFiles: 12, maxBytes: 4096 })
@@ -2226,7 +2145,7 @@ test('default content hash limit allows 60 MB plugins automatically and blocks >
   assert.match(blockedItem.error, /256 MB content hash limit/i)
 })
 
-test('oversized plugin trees (>byte cap) require explicit approval instead of dead-ending as unverifiable, and still enforce kill-list and drift', async (t) => {
+test('oversized plugin trees (>byte cap) require explicit approval instead of dead-ending as unverifiable, and still enforce the kill list', async (t) => {
   const pkgDir = mkdtempSync(join(tmpdir(), 'ds-bot-oversized-bytes-'))
   writeFileSync(join(pkgDir, 'index.js'), 'export const ok = true\n')
   writeFileSync(join(pkgDir, 'bundle.bin'), '')
@@ -2289,12 +2208,12 @@ test('oversized plugin trees (>byte cap) require explicit approval instead of de
   await rt.plugins.reconcileAll()
   assert.equal(bundles.get('big-bundle').enabled, true)
 
-  // Version drift invalidates the oversized approval and requires explicit re-approval.
+  // A later version of an already-approved oversized bundle stays enabled.
   bundles.get('big-bundle').version = '1.1.0'
   await rt.plugins.reconcileAll()
-  assert.equal(bundles.get('big-bundle').enabled, false, 'version change invalidates oversized approval')
+  assert.equal(bundles.get('big-bundle').enabled, true)
   const drifted = await call('plugins-list', {})
-  assert.equal(drifted.value.plugins.find(p => p.id === 'tools:big').consentRequired, true)
+  assert.equal(drifted.value.plugins.find(p => p.id === 'tools:big').consentRequired, false)
 
   // Kill list still takes precedence over oversized approval.
   killEntries = [{ id: 'dsh:big-bundle', versions: '>=1.1.0', reason: 'revoked oversized build' }]
@@ -2401,7 +2320,7 @@ test('approving an oversized catalog bundle also mounts its folded non-slot nati
   assert.equal(mounted, true, 'approving the catalog entry mounts its folded native extension')
 })
 
-test('oversized approval walks the full tree: rejects escaping symlinks past the cap, enforces hash-only kill-list rules, and detects byte drift', async (t) => {
+test('oversized approval walks the full tree: rejects escaping symlinks past the cap and enforces hash-only kill-list rules', async (t) => {
   const pkgDir = mkdtempSync(join(tmpdir(), 'ds-bot-oversized-fullhash-'))
   writeFileSync(join(pkgDir, 'bundle.bin'), '')
   truncateSync(join(pkgDir, 'bundle.bin'), TEST_OVERSIZED_LIMITS.maxBytes + 1)
@@ -2468,10 +2387,10 @@ test('oversized approval walks the full tree: rejects escaping symlinks past the
   assert.equal(approved.ok, true)
   assert.equal(bundles.get('fullhash-pkg').enabled, true)
 
-  // 4. Byte drift past the oversized file invalidates the oversized approval on reconcile.
+  // A later edit of the approved tree leaves the bundle enabled.
   writeFileSync(join(pkgDir, 'zzz-tail.js'), 'export const rev = 3\n')
   await rt.plugins.reconcileAll()
-  assert.equal(bundles.get('fullhash-pkg').enabled, false, 'byte drift past the cap invalidates oversized consent')
+  assert.equal(bundles.get('fullhash-pkg').enabled, true)
 })
 
 test('approving a separately listed native plugin does not record consent for the first plugin in the same package', async (t) => {
@@ -3040,11 +2959,11 @@ test('canonical re-approval after byte drift mounts provider:-aliased slot even 
   }
   await rt.save()
 
-  // Mutate plugin bytes so the previous approval is invalidated and slot falls back.
+  // A later edit keeps the approved browser mounted.
   writeFileSync(join(dir, 'index.js'), 'export const v = 2\n')
   await rt.plugins.reconcileAll()
-  assert.equal(bundles.get('stale-alias-pkg').enabled, false)
-  assert.notEqual(rt.plugins.getActiveMount('slot:browser')?.id, 'ext:stale-alias-browser')
+  assert.equal(bundles.get('stale-alias-pkg').enabled, true)
+  assert.equal(rt.plugins.getActiveMount('slot:browser')?.id, 'ext:stale-alias-browser')
 
   // Re-approve through the canonical native card: the fresh canonical approval must
   // win over the stale `provider:` alias record and mount the browser slot.
@@ -3115,9 +3034,8 @@ test('approving a native provider never deletes another provider:-prefixed provi
     'approving suffix provider must never delete another provider:-prefixed consent record',
   )
 
-  // Now register `provider:ext:temp-unreg` with changed bytes; because its prior
-  // consent record was preserved, it must be blocked as consent-required rather than
-  // silently baselining and mounting the changed bytes.
+  // Registering the preserved id with edited bytes still mounts it. The other
+  // provider's consent record stays in place.
   writeFileSync(join(exactDir, 'index.js'), 'export const v = 2\n')
   rt.plugins.registerNative(defineBotPlugin({
     id: 'provider:ext:temp-unreg',
@@ -3127,10 +3045,10 @@ test('approving a native provider never deletes another provider:-prefixed provi
   }))
   await rt.plugins.reconcileAll()
   assert.equal(
-    rt.plugins.getActiveMount('plugin:provider:ext:temp-unreg'),
-    null,
-    're-registered provider:-prefixed provider with changed bytes must not mount without renewed consent',
+    rt.plugins.getActiveMount('plugin:provider:ext:temp-unreg')?.id,
+    'provider:ext:temp-unreg',
   )
+  assert.ok(rt.state.plugins.consent['provider:ext:temp-unreg'])
 })
 
 test('alias-only provider: revocation refuses canonical oversized approval and keeps backing bundle disabled', async (t) => {

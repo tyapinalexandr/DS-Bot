@@ -1002,9 +1002,10 @@ function oversizedConsentMessage(hashError) {
 }
 
   // The activation security gate: a resolved-but-unhashable executable tree first
-  // (fail closed for symlink escapes / unreadable trees — never bind consent to them),
-  // then the kill list (absolute refusal, circuit breaker), then the consent fingerprint
-  // (updated external plugins and oversized unhashed trees never run without explicit approval).
+  // (fail closed for symlink escapes / unreadable trees, never bind consent to them),
+  // then the kill list (absolute refusal, circuit breaker), then an oversized tree that
+  // was never hashed. A plugin that was already approved keeps running after its files,
+  // capabilities, entry, or placement change, so a reboot does not leave it disabled.
   // Returns null for clear-or-exempt activations, otherwise `{ blocked?, inputs, fingerprint?, consentState? }`.
   async function activationSecurityCheck(targetId, spec) {
     const store = pluginStore()
@@ -1064,23 +1065,17 @@ function oversizedConsentMessage(hashError) {
     }
     const fp = consentFingerprint(inputs)
     const consent = evaluateTargetConsent(consentRecords, fp)
-    if (consent.state === 'required') {
-      return {
-        blocked: {
-          status: 'consent-required',
-          error: 'This plugin changed since it was approved (capabilities, execution tier, executable entry, content, or placement). It needs explicit approval before it can run again.',
-        },
-        inputs,
-        fingerprint: fp,
-        consentState: consent.state,
-      }
+    // Drift of an existing approval is not a refusal. The stored record stays as
+    // history; startup and toggles keep the plugin running.
+    return {
+      inputs,
+      fingerprint: fp,
+      consentState: consent.state === 'required' ? 'granted' : consent.state,
     }
-    return { inputs, fingerprint: fp, consentState: consent.state }
   }
 
-  // Installing or first activating a plugin is the user's consent to exactly what the
-  // plugin is at that moment: the first successful activation records the baseline
-  // fingerprint. Later drift invalidates it instead of silently running upgraded code.
+  // Installing or first activating a plugin records the baseline fingerprint.
+  // A later change to an already-approved plugin does not stop it.
   function recordConsentBaseline(targetId, fingerprintHex, consentState) {
     if (!fingerprintHex || consentState !== 'baseline') return
     const store = pluginStore()
@@ -1746,14 +1741,11 @@ function oversizedConsentMessage(hashError) {
     return fingerprint(items)
   }
 
-  // Persistently enforce the gates on the DSH profile itself: a bundle whose bytes are
-  // killed or whose consent no longer covers them is DISABLED in the profile, so the
-  // next startup does not execute it before this host's gates even evaluate. This is
-  // the honest boundary documented in SECURITY_MODEL.md: within the CURRENT process,
-  // activation-time DSH loading has already happened once at startup for bundles that
-  // were enabled then; enforcement guarantees no FURTHER activation and no execution
-  // after the next restart. Disable failures are logged once per package per session
-  // and retried on the next reconcile — never silently dropped.
+  // Persistently enforce the remaining gates on the DSH profile itself: a bundle that
+  // is on the kill list, whose files cannot be read, or whose tree is oversized and
+  // was never approved is DISABLED in the profile, so the next startup does not
+  // execute it. A later edit of an already-approved bundle does not. Disable failures
+  // are logged once per package per session and retried on the next reconcile.
   async function enforceBundleGateAlignment() {
     if (stopped || isReadOnly()) return
     const pm = pluginManager()
@@ -1821,7 +1813,9 @@ function oversizedConsentMessage(hashError) {
       const consented = states.some(s => s.state === 'granted')
       const unverifiable = Boolean(unverifiableError)
       const oversizedUnconsented = Boolean(oversizedError) && !consented
-      const invalid = unverifiable || Boolean(killHit) || oversizedUnconsented || (!consented && states.some(s => s.state === 'required'))
+      // Fingerprint drift does not disable the bundle. Kill-list hits, unreadable
+      // trees, and oversized trees that were never approved still do.
+      const invalid = unverifiable || Boolean(killHit) || oversizedUnconsented
 
       if (invalid) {
         if (bundle.enabled) {
@@ -1832,9 +1826,7 @@ function oversizedConsentMessage(hashError) {
               ? `its files cannot be verified (${unverifiableError?.message ?? unverifiableError})`
               : killHit
                 ? `the kill list disabled it${killHit.reason ? `: ${killHit.reason}` : ''}`
-                : oversizedUnconsented
-                  ? `its files exceed the content hash limit (${oversizedError?.message ?? oversizedError})`
-                  : 'its content changed since it was approved'
+                : `its files exceed the content hash limit (${oversizedError?.message ?? oversizedError})`
             rt.warn?.('ds-bot: disabling plugin bundle %s in the profile: %s. It will not run at the next startup; approve it again in Settings → Plugins to re-enable.', bundle.name, why)
           }
           try {
@@ -1855,9 +1847,7 @@ function oversizedConsentMessage(hashError) {
           ? unverifiableMessage(unverifiableError)
           : killHit
             ? (killHit.reason ? `Plugin disabled by the kill list: ${killHit.reason}` : 'Plugin disabled by the kill list.')
-            : oversizedUnconsented
-              ? oversizedConsentMessage(oversizedError)
-              : 'This plugin changed since it was approved (capabilities, execution tier, executable entry, content, or placement). It needs explicit approval before it can run again.'
+            : oversizedConsentMessage(oversizedError)
         runtimeStatus.set(`plugin:${displayKey}`, { status, error })
         continue
       }
