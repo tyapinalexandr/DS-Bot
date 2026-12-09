@@ -172,23 +172,43 @@ export function PendingAppAccess({ ask, actions, inline, readOnly = false }) {
   })
 }
 
-// One line per computer call: the app and the action. A screenshot result adds a
-// thumbnail that opens larger on click.
+// One line per computer call: the app and the action. A program is the line its
+// description names; the observe calls inside it (list windows, read state) are
+// not their own lines. A screenshot result adds a thumbnail that opens larger on click.
 const ACTION_NAMES = { cua_run_code: 'Use the computer', click: 'Click', doubleClick: 'Double click', rightClick: 'Right click', drag: 'Drag', typeText: 'Type', pressKey: 'Key', hotkey: 'Hotkey', scroll: 'Scroll', screenshot: 'Screenshot', getScreenSize: 'Screen size', getCapabilities: 'Capabilities', listApps: 'List apps', listWindows: 'List windows', getState: 'State', getAccessibilityTree: 'Accessibility tree', launchApp: 'Launch', killApp: 'Kill', bringToFront: 'Bring to front', invokeMenu: 'Menu', setValue: 'Set value', getWindowState: 'Window state', verifyState: 'Verify state' }
+// Reads a program makes so it can act. They are not something the chat should list.
+const QUIET_METHODS = new Set(['getCapabilities', 'listApps', 'findApps', 'getApp', 'listWindows', 'getState', 'listActions', 'permissionStatus', 'applicationIcons'])
 const actionName = (method) => {
   const known = ACTION_NAMES[method]
+  // "Type" is already a locale key meaning a category, so only the program fallback is translated.
+  if (known === 'Use the computer') return t(known)
   if (known !== undefined) return known
   const words = String(method ?? '').replace(/^cua_driver_native__/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').trim()
   return words === '' ? 'Computer' : words[0].toUpperCase() + words.slice(1)
 }
+const shotOf = (call) => {
+  const own = (call?.content ?? []).find(block => (block?.type === 'image' || block?.type === 'file') && block.attachment !== undefined)?.attachment
+  if (own !== undefined) return own
+  for (const child of Array.isArray(call?.subCalls) ? call.subCalls : []) {
+    const nested = shotOf(child)
+    if (nested !== undefined) return nested
+  }
+  return undefined
+}
 export function ComputerCallRow({ sessionId, call, roster, actions, hooks }) {
-  const { value: argValue } = toolArgs(call)
-  const method = argValue('method') ?? String(call?.name ?? '').replace(/^cua_driver_native__/, '')
+  const { text: argText, value: argValue } = toolArgs(call)
+  // `method` is a string. Live nodes expose arguments through PartialArguments, and
+  // its value() omits strings, so a value() read never sees the method and every
+  // cua call falls back to the tool name ("Cua").
+  const method = argText('method') || String(call?.name ?? '').replace(/^cua_driver_native__/, '')
+  const quiet = call?.parentCallId !== undefined && QUIET_METHODS.has(method)
+  const description = method === 'cua_run_code' ? argText('description')?.trim() : ''
   const stepApp = hooks?.useComputer?.(map => (map.bots?.[roster.byId[sessionId]?.id]?.steps ?? []).find(step => step.callId === call?.callId)?.app)
   const selector = argValue('params')?.selector
   // getApp names its target in the selector; a step record names the app later calls act on.
   const app = stepApp ?? (method === 'getApp' && typeof selector === 'string' && selector !== '' ? selector : undefined)
-  const shot = (call?.content ?? []).find(block => (block?.type === 'image' || block?.type === 'file') && block.attachment !== undefined)?.attachment
+  const shot = shotOf(call)
+  const label = description || actionName(method)
   const [url, setUrl] = useState(null)
   const [open, setOpen] = useState(false)
   useEffect(() => {
@@ -198,10 +218,11 @@ export function ComputerCallRow({ sessionId, call, roster, actions, hooks }) {
     void Promise.resolve(actions.computerShot(id)).then(value => { if (current) setUrl(value?.dataUrl ?? null) }, () => {})
     return () => { current = false }
   }, [shot?.attachmentId])
+  if (quiet) return null
   return h('div', { className: 'bt-cstep' },
-    h('span', { className: 'bt-cstep-label' }, app !== undefined ? `${app} · ${actionName(method)}` : actionName(method)),
+    h('span', { className: 'bt-cstep-label' }, app !== undefined ? `${app} · ${label}` : label),
     url !== null ? h('button', { type: 'button', className: open ? 'bt-cstep-shot bt-cstep-shot-open' : 'bt-cstep-shot', onClick: () => setOpen(value => !value) },
-      h('img', { src: url, alt: actionName(method) })) : null)
+      h('img', { src: url, alt: label })) : null)
 }
 
 // The call the ask waits on: drawn at it in the chat, like the handoff card.

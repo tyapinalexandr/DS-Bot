@@ -227,6 +227,32 @@ test('a computer call row names the app and the action', () => {
   assert.deepEqual(texts(driver), ['Notes · Screenshot'])
 })
 
+// Live tool nodes keep string arguments on PartialArguments.text(); value() omits strings.
+test('a computer call row reads the method as text, and a program shows its description', () => {
+  const props = (call) => ({
+    sessionId: 's-w1',
+    call,
+    roster: { byId: { 's-w1': { id: 'w1', name: 'Chief' } } },
+    actions: {},
+    hooks: { useComputer: map => map({ bots: {} }) },
+  })
+  const reader = (fields) => ({ text: key => fields[key], value: () => undefined })
+  const click = render('ComputerCallRow', props({ name: 'cua', callId: 'c1', args: reader({ method: 'click' }), content: [] }))
+  assert.deepEqual(texts(click), ['Click'])
+  const program = render('ComputerCallRow', props({
+    name: 'cua_run_code', callId: 'p1', args: reader({ description: 'Check the shop in Chrome' }), content: [],
+  }))
+  assert.deepEqual(texts(program), ['Check the shop in Chrome'])
+  const quiet = render('ComputerCallRow', props({
+    name: 'cua', callId: 'c2', parentCallId: 'p1', args: reader({ method: 'getState' }), content: [],
+  }))
+  assert.deepEqual(texts(quiet), [])
+  const nestedClick = render('ComputerCallRow', props({
+    name: 'cua', callId: 'c3', parentCallId: 'p1', args: reader({ method: 'click' }), content: [],
+  }))
+  assert.deepEqual(texts(nestedClick), ['Click'])
+})
+
 // The settings scroll container wraps the computer page like every other page.
 test('the computer settings page sits inside the scroll container', () => {
   const src = new URL('../src/client/settings.js', import.meta.url)

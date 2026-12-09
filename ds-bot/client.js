@@ -52511,19 +52511,33 @@ function PendingAppAccess({ ask, actions, inline, readOnly = false }) {
   });
 }
 var ACTION_NAMES = { cua_run_code: "Use the computer", click: "Click", doubleClick: "Double click", rightClick: "Right click", drag: "Drag", typeText: "Type", pressKey: "Key", hotkey: "Hotkey", scroll: "Scroll", screenshot: "Screenshot", getScreenSize: "Screen size", getCapabilities: "Capabilities", listApps: "List apps", listWindows: "List windows", getState: "State", getAccessibilityTree: "Accessibility tree", launchApp: "Launch", killApp: "Kill", bringToFront: "Bring to front", invokeMenu: "Menu", setValue: "Set value", getWindowState: "Window state", verifyState: "Verify state" };
+var QUIET_METHODS = /* @__PURE__ */ new Set(["getCapabilities", "listApps", "findApps", "getApp", "listWindows", "getState", "listActions", "permissionStatus", "applicationIcons"]);
 var actionName = (method) => {
   const known = ACTION_NAMES[method];
+  if (known === "Use the computer") return t(known);
   if (known !== void 0) return known;
   const words = String(method ?? "").replace(/^cua_driver_native__/, "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").trim();
   return words === "" ? "Computer" : words[0].toUpperCase() + words.slice(1);
 };
+var shotOf = (call2) => {
+  const own = (call2?.content ?? []).find((block) => (block?.type === "image" || block?.type === "file") && block.attachment !== void 0)?.attachment;
+  if (own !== void 0) return own;
+  for (const child of Array.isArray(call2?.subCalls) ? call2.subCalls : []) {
+    const nested = shotOf(child);
+    if (nested !== void 0) return nested;
+  }
+  return void 0;
+};
 function ComputerCallRow({ sessionId, call: call2, roster, actions, hooks }) {
-  const { value: argValue } = toolArgs(call2);
-  const method = argValue("method") ?? String(call2?.name ?? "").replace(/^cua_driver_native__/, "");
+  const { text: argText, value: argValue } = toolArgs(call2);
+  const method = argText("method") || String(call2?.name ?? "").replace(/^cua_driver_native__/, "");
+  const quiet = call2?.parentCallId !== void 0 && QUIET_METHODS.has(method);
+  const description = method === "cua_run_code" ? argText("description")?.trim() : "";
   const stepApp = hooks?.useComputer?.((map) => (map.bots?.[roster.byId[sessionId]?.id]?.steps ?? []).find((step) => step.callId === call2?.callId)?.app);
   const selector = argValue("params")?.selector;
   const app = stepApp ?? (method === "getApp" && typeof selector === "string" && selector !== "" ? selector : void 0);
-  const shot = (call2?.content ?? []).find((block) => (block?.type === "image" || block?.type === "file") && block.attachment !== void 0)?.attachment;
+  const shot = shotOf(call2);
+  const label = description || actionName(method);
   const [url, setUrl] = (0, import_react30.useState)(null);
   const [open, setOpen] = (0, import_react30.useState)(false);
   (0, import_react30.useEffect)(() => {
@@ -52541,14 +52555,15 @@ function ComputerCallRow({ sessionId, call: call2, roster, actions, hooks }) {
       current2 = false;
     };
   }, [shot?.attachmentId]);
+  if (quiet) return null;
   return (0, import_react30.createElement)(
     "div",
     { className: "bt-cstep" },
-    (0, import_react30.createElement)("span", { className: "bt-cstep-label" }, app !== void 0 ? `${app} · ${actionName(method)}` : actionName(method)),
+    (0, import_react30.createElement)("span", { className: "bt-cstep-label" }, app !== void 0 ? `${app} · ${label}` : label),
     url !== null ? (0, import_react30.createElement)(
       "button",
       { type: "button", className: open ? "bt-cstep-shot bt-cstep-shot-open" : "bt-cstep-shot", onClick: () => setOpen((value) => !value) },
-      (0, import_react30.createElement)("img", { src: url, alt: actionName(method) })
+      (0, import_react30.createElement)("img", { src: url, alt: label })
     ) : null
   );
 }
