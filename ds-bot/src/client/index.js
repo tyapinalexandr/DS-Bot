@@ -31,7 +31,7 @@ import { lookOf } from './mark.js'
 import { TeamSidebar, YouAvatar, AccountLauncher, FooterAccount, BrandMark, BrandName, BotReturn, SIDEBAR_CSS, RETURN_CSS, holdShellShortcuts } from './sidebar.js'
 import { installSettingsShell, SETTINGS_SHELL_CSS } from './settings-shell.js'
 import { frameLayout, DSH_NARROW } from './frame-layout.js'
-import { installFrameWatch } from './frame-watch.js'
+import { installFrameWatch, phoneChatDrawerOpen } from './frame-watch.js'
 import { HeaderPill } from './header.js'
 import { watchAgentTerminals } from './agent-terminals.js'
 import { ComposerPlus, ComposerVoice, DraftKeeper, menuIcons } from './composer.js'
@@ -787,6 +787,16 @@ export function apply(ctx) {
       if (ctx.layout.panelInfo?.getSnapshot().activePanelId) ctx.layout.selectPanel(null)
       ensureBotHome()
     },
+  }
+  // The shell folds its phone drawer when its own settings open. DS Bot's dialog
+  // takes that place, and the open drawer paints above it, so the first open
+  // folds the drawer. A later page change must not toggle it back.
+  const openTeamSettings = actions.openSettings
+  actions.openSettings = (page, id) => {
+    if (ui.getSnapshot().settings == null && phoneChatDrawerOpen()) {
+      try { ctx.layout.toggleSidebar() } catch { /* the shell keeps the drawer */ }
+    }
+    return openTeamSettings(page, id)
   }
   // Whether AccountLauncher holds the shell's settings seat; FooterAccount steps aside if so.
   actions.signInEntry = () => ctx.slots.entries?.('settings.models.sign-in')?.[0] ?? null

@@ -23,6 +23,16 @@ export const dshCollapsed = (column = typeof document === 'undefined' ? null : d
   return column ? column.closest('[data-sidebar-collapsed]') !== null : null
 }
 
+// The phone chat list is the shell drawer, and only while that drawer is open.
+// DS Bot's settings stand in for the shell's, which fold this drawer on open;
+// the drawer otherwise stays painted above the dialog.
+export function phoneChatDrawerOpen(doc = typeof document === 'undefined' ? undefined : document) {
+  if (doc == null || typeof doc.querySelector !== 'function') return false
+  const frame = doc.querySelector('[data-sidebar-drawer]')
+  if (frame == null || typeof frame.hasAttribute !== 'function') return false
+  return !frame.hasAttribute('data-sidebar-collapsed')
+}
+
 // The track the collapsed shell sidebar keeps: nothing under a frameless window
 // (Windows title bar, macOS desktop), its icon rail elsewhere.
 export const collapsedTrackWidth = () =>

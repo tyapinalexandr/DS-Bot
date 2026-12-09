@@ -22,7 +22,7 @@ const { outputFiles } = await build({
       "export { SHELL_CSS, botOwnCss } from './src/client/styles.js'",
       "export { DSH_SHELL_CSS } from './src/client/styles-dsh.js'",
       "export { SIDEBAR_CSS, TeamSidebar, PluginsButton } from './src/client/sidebar.js'",
-      "export { dshCollapsed, installFrameWatch, sidebarTrackWidth, chatRoom } from './src/client/frame-watch.js'",
+      "export { dshCollapsed, phoneChatDrawerOpen, installFrameWatch, sidebarTrackWidth, chatRoom } from './src/client/frame-watch.js'",
       "export { installDshAdapter } from './src/client/adapter-dsh.js'",
     ].join('\n'),
     resolveDir: PLUGIN,
@@ -67,7 +67,7 @@ const sandbox = {
   window: viewport,
 }
 runInNewContext(outputFiles[0].text, sandbox)
-const { SHELL_CSS, botOwnCss, DSH_SHELL_CSS, SIDEBAR_CSS, TeamSidebar, PluginsButton, dshCollapsed, installFrameWatch, sidebarTrackWidth, chatRoom, installDshAdapter } = module.exports
+const { SHELL_CSS, botOwnCss, DSH_SHELL_CSS, SIDEBAR_CSS, TeamSidebar, PluginsButton, dshCollapsed, phoneChatDrawerOpen, installFrameWatch, sidebarTrackWidth, chatRoom, installDshAdapter } = module.exports
 
 function navigationSidebar(wide, { leftDrawer = false, room = { id: 'room', name: 'Team', members: [], createdAt: 2 } } = {}) {
   const calls = []
@@ -1321,6 +1321,18 @@ test('dshCollapsed detects collapsed ancestors in both DSH Web and DSH Desktop l
       assert.equal(dshCollapsed(), false, `${name} expanded`)
     })
   }
+})
+
+test('phoneChatDrawerOpen is only an open phone drawer', async () => {
+  await withDom('<!doctype html><body></body>', () => {
+    assert.equal(phoneChatDrawerOpen(), false)
+  })
+  await withDom('<!doctype html><body><div data-sidebar-drawer data-sidebar-collapsed></div></body>', () => {
+    assert.equal(phoneChatDrawerOpen(), false)
+  })
+  await withDom('<!doctype html><body><div data-sidebar-drawer></div></body>', () => {
+    assert.equal(phoneChatDrawerOpen(), true)
+  })
 })
 
 test('installFrameWatch tracks data-sidebar-collapsed on DSH Desktop ancestor frame', async () => {

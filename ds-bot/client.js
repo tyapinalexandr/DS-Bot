@@ -88588,6 +88588,12 @@ var dshCollapsed2 = (column = typeof document === "undefined" ? null : document.
   if (typeof document === "undefined") return null;
   return column ? column.closest("[data-sidebar-collapsed]") !== null : null;
 };
+function phoneChatDrawerOpen(doc = typeof document === "undefined" ? void 0 : document) {
+  if (doc == null || typeof doc.querySelector !== "function") return false;
+  const frame3 = doc.querySelector("[data-sidebar-drawer]");
+  if (frame3 == null || typeof frame3.hasAttribute !== "function") return false;
+  return !frame3.hasAttribute("data-sidebar-collapsed");
+}
 var collapsedTrackWidth = () => document.documentElement.hasAttribute("data-windows-titlebar") || document.documentElement.dataset.platform === "darwin" ? 0 : 56;
 var COLUMNS = `[class*="_sidebarCol"],[class*="_centerCol"],${DESKTOP_SIDEBAR_SURFACE}`;
 function installFrameWatch(frame3) {
@@ -100753,6 +100759,16 @@ ${rules.join("\n")}` : rules.join("\n");
       if (ctx.layout.panelInfo?.getSnapshot().activePanelId) ctx.layout.selectPanel(null);
       ensureBotHome();
     }
+  };
+  const openTeamSettings = actions.openSettings;
+  actions.openSettings = (page, id) => {
+    if (ui.getSnapshot().settings == null && phoneChatDrawerOpen()) {
+      try {
+        ctx.layout.toggleSidebar();
+      } catch {
+      }
+    }
+    return openTeamSettings(page, id);
   };
   actions.signInEntry = () => ctx.slots.entries?.("settings.models.sign-in")?.[0] ?? null;
   actions.canSignIn = () => Boolean(actions.signInEntry());
