@@ -66843,39 +66843,7 @@ function AccountLauncher({ seat = true, settingsOpen, openSettings: seatOpenSett
   const ops = (0, import_react58.useMemo)(() => signIn?.inject?.() ?? {}, [signIn]);
   const accountSource = ops.hooks?.account;
   const account = (0, import_react58.useSyncExternalStore)(accountSource?.subscribe ?? NO_SUBSCRIBE2, accountSource ? () => accountSource.getSnapshot() : NO_SNAPSHOT);
-  const signedIn = signIn !== null && typeof ops.signOut === "function" && account?.view?.status === "credential-stored";
   const signedOut = signIn !== null && typeof actions.signIn === "function" && account?.view?.status === "signed-out";
-  const accountT = actions.accountT?.() ?? ((key) => key);
-  const [confirm, setConfirm] = (0, import_react58.useState)(null);
-  const [busy, setBusy] = (0, import_react58.useState)(false);
-  const [signOutError, setSignOutError] = (0, import_react58.useState)("");
-  const askSignOut = async () => {
-    setSignOutError("");
-    let state = "none";
-    try {
-      if (await ops.hasRunningAccountTasks?.()) state = "running";
-    } catch {
-      state = "unknown";
-    }
-    setConfirm(state);
-  };
-  const cancelSignOut = () => {
-    setConfirm(null);
-    setSignOutError("");
-  };
-  const runSignOut = async () => {
-    setBusy(true);
-    setSignOutError("");
-    try {
-      await ops.signOut();
-      setConfirm(null);
-      setOpen(false);
-    } catch (error) {
-      setSignOutError(String(error?.message ?? error));
-    } finally {
-      setBusy(false);
-    }
-  };
   const tick = useViewport(open);
   const anchor = () => {
     const rect = button.current?.getBoundingClientRect();
@@ -66888,12 +66856,6 @@ function AccountLauncher({ seat = true, settingsOpen, openSettings: seatOpenSett
     if (!open) anchor();
     setOpen((value) => !value);
   };
-  (0, import_react58.useEffect)(() => {
-    if (open) return;
-    setConfirm(null);
-    setSignOutError("");
-    setBusy(false);
-  }, [open]);
   const openModels = actions.openModels;
   const groups = [
     [
@@ -66905,13 +66867,7 @@ function AccountLauncher({ seat = true, settingsOpen, openSettings: seatOpenSett
     ].filter(Boolean),
     typeof actions.setSurface === "function" ? [[t("Classic Agent mode"), SwitchIcon, () => actions.setSurface("agent")]] : null
   ].filter(Boolean);
-  if (signedIn) {
-    groups.push([[accountT("signOut"), SignOutIcon, askSignOut, void 0, true]]);
-  } else if (signedOut) {
-    groups.push([[t("Sign in to DeepSeek"), SignInIcon, () => actions.signIn()]]);
-  }
-  const confirmLabel = accountT("signOut");
-  const confirmText = accountT(confirm === "running" ? "signOutRunningDescription" : confirm === "unknown" ? "signOutUnknownDescription" : "signOutDescription");
+  if (signedOut) groups.push([[t("Sign in to DeepSeek"), SignInIcon, () => actions.signIn()]]);
   return (0, import_react58.createElement)(
     import_react58.Fragment,
     null,
@@ -66923,20 +66879,7 @@ function AccountLauncher({ seat = true, settingsOpen, openSettings: seatOpenSett
     open && box ? (0, import_react_dom12.createPortal)((0, import_react58.createElement)(
       "div",
       { ref: menuRef, className: "bt-menu bt-menu-up bt-account-menu", role: "menu", "aria-label": t("Account"), style: box },
-      confirm !== null ? (0, import_react58.createElement)(
-        "div",
-        { className: "bt-confirm", role: "alertdialog", "aria-label": confirmLabel },
-        (0, import_react58.createElement)("p", { className: "bt-confirm-text" }, confirmText),
-        signOutError !== "" ? (0, import_react58.createElement)("p", { className: "bt-confirm-error", role: "alert" }, signOutError) : null,
-        (0, import_react58.createElement)(
-          "div",
-          { className: "bt-confirm-row" },
-          (0, import_react58.createElement)("button", { type: "button", className: "bt-soft bt-soft-sm", onClick: cancelSignOut }, t("Cancel")),
-          (0, import_react58.createElement)("button", { type: "button", className: "bt-confirm-go", disabled: busy, onClick: () => {
-            void runSignOut();
-          } }, confirmLabel)
-        )
-      ) : groups.map((group, index) => (0, import_react58.createElement)(
+      groups.map((group, index) => (0, import_react58.createElement)(
         import_react58.Fragment,
         { key: index },
         index > 0 ? (0, import_react58.createElement)("div", { className: "bt-menu-sep", role: "separator" }) : null,

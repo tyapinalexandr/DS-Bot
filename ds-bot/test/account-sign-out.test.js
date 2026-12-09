@@ -40,7 +40,6 @@ runInNewContext(outputFiles[0].text, {
 })
 const { AccountLauncher } = module.exports
 
-const tick = () => new Promise(resolve => setTimeout(resolve, 0))
 const walk = (node, match, out = []) => {
   if (Array.isArray(node)) { node.forEach(child => walk(child, match, out)); return out }
   if (!node || typeof node !== 'object') return out
@@ -89,79 +88,13 @@ function launcher({ status = 'credential-stored', running = false, runningError 
   return { render, open, items, item, calls }
 }
 
-test('the sign-out item only shows when the account snapshot is signed in', () => {
-  const out = launcher({ status: 'signed-out' })
-  const menu = out.open()
-  assert.equal(out.item(menu, 'acc:signOut'), undefined)
-  const inside = launcher()
-  assert.ok(out.item(inside.open(), 'acc:signOut') !== undefined)
-})
-
-test('without the shell account entry there is no sign-out item', () => {
-  const side = launcher({ withEntry: false })
-  assert.equal(side.item(side.open(), 'acc:signOut'), undefined)
-})
-
-test('a shell account entry that arrives after mount still lends its sign-out', () => {
-  let arrived = false
-  const side = launcher({ withEntry: () => arrived })
-  side.render()
-  arrived = true
-  // The first open is after the entry arrived; it must inject now, not reuse the
-  // empty operations from mount.
-  assert.ok(side.item(side.open(), 'acc:signOut') !== undefined)
-})
-
-test('signing out asks about running tasks, confirms, then signs out', async () => {
-  const side = launcher()
-  let tree = side.open()
-  side.item(tree, 'acc:signOut').props.onClick()
-  await tick()
-  tree = side.render()
-  const [confirm] = walk(tree, node => node.props?.className === 'bt-confirm')
-  assert.match(textOf(confirm), /acc:signOutDescription/)
-  const [go] = walk(tree, node => node.props?.className === 'bt-confirm-go')
-  go.props.onClick()
-  await tick()
-  await tick()
-  assert.deepEqual(side.calls, ['hasRunningAccountTasks', 'signOut'])
-  // The confirm and the menu are gone after a successful sign-out.
-  assert.equal(walk(side.render(), node => node.props?.className === 'bt-menu').length, 0)
-})
-
-test('running account tasks and an unavailable check pick their own descriptions', async () => {
-  for (const [options, label] of [[{ running: true }, 'acc:signOutRunningDescription'], [{ runningError: true }, 'acc:signOutUnknownDescription']]) {
-    const side = launcher(options)
-    side.item(side.open(), 'acc:signOut').props.onClick()
-    await tick()
-    const [confirm] = walk(side.render(), node => node.props?.className === 'bt-confirm')
-    assert.match(textOf(confirm), new RegExp(label))
+test('the account menu does not offer sign-out', () => {
+  for (const status of ['credential-stored', 'signed-out', undefined]) {
+    const side = launcher({ status })
+    assert.equal(side.item(side.open(), 'acc:signOut'), undefined)
   }
-})
-
-test('a failed sign-out shows its error and keeps the confirm open', async () => {
-  const side = launcher({ fail: 'network down' })
-  side.item(side.open(), 'acc:signOut').props.onClick()
-  await tick()
-  const [go] = walk(side.render(), node => node.props?.className === 'bt-confirm-go')
-  go.props.onClick()
-  await tick()
-  await tick()
-  const tree = side.render()
-  const [error] = walk(tree, node => node.props?.className === 'bt-confirm-error')
-  assert.match(textOf(error), /network down/)
-  assert.equal(walk(tree, node => node.props?.className === 'bt-confirm').length, 1)
-})
-
-test('cancel closes the confirm without signing out', async () => {
-  const side = launcher()
-  side.item(side.open(), 'acc:signOut').props.onClick()
-  await tick()
-  const [cancel] = walk(side.render(), node => textOf(node) === 'Cancel')
-  cancel.props.onClick()
-  const tree = side.render()
-  assert.equal(walk(tree, node => node.props?.className === 'bt-confirm').length, 0)
-  assert.deepEqual(side.calls, ['hasRunningAccountTasks'])
+  const entryless = launcher({ withEntry: false })
+  assert.equal(entryless.item(entryless.open(), 'acc:signOut'), undefined)
 })
 
 test('Models and API keys opens the Models page of Settings', () => {

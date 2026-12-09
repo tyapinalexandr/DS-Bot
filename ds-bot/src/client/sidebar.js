@@ -7,7 +7,7 @@ import { isMainOf, sectionCollapsed } from './sources.js'
 import { currentPart, previewOf, relativeShort } from './text.js'
 import { activityTime } from '../shared/conversation-order.js'
 import { orderedTeamEntries } from './sidebar-order.js'
-import { PlusIcon, SearchIcon, SidebarIcon, GaugeIcon, ClockIcon, GearIcon, PinMarkIcon, ConnectorIcon, PlugIcon, SwitchIcon, CloudDownloadIcon, SignInIcon, SignOutIcon, SlidersIcon, ChevronRightIcon, DotsIcon, FolderIcon } from './icons.js'
+import { PlusIcon, SearchIcon, SidebarIcon, GaugeIcon, ClockIcon, GearIcon, PinMarkIcon, ConnectorIcon, PlugIcon, SwitchIcon, CloudDownloadIcon, SignInIcon, SlidersIcon, ChevronRightIcon, DotsIcon, FolderIcon } from './icons.js'
 import { lookOf, MAIN_LOOK } from './characters.js'
 import { botState, lastTurnFailed, latestTurnOf, BotMark, BotAvatar, RoomAvatar } from './mark.js'
 export { botPendingOf } from './mark.js'
@@ -1375,41 +1375,13 @@ export function AccountLauncher({ seat = true, settingsOpen, openSettings: seatO
     window.addEventListener('keydown', onKey, true)
     return () => { window.removeEventListener('mousedown', onDown); window.removeEventListener('keydown', onKey, true) }
   }, [open])
-  // The shell's account plugin lends its sign-out operation; the item shows only
-  // when the plugin's entry is there and its account snapshot says signed in. The
-  // entry can arrive after this mounts, so its operations follow the entry.
+  // The shell's account plugin lends its sign-in status. The entry can arrive
+  // after this mounts, so its operations follow the entry. Sign-out stays off this menu.
   const signIn = actions.signInEntry?.() ?? null
   const ops = useMemo(() => signIn?.inject?.() ?? {}, [signIn])
   const accountSource = ops.hooks?.account
   const account = useSyncExternalStore(accountSource?.subscribe ?? NO_SUBSCRIBE, accountSource ? () => accountSource.getSnapshot() : NO_SNAPSHOT)
-  const signedIn = signIn !== null && typeof ops.signOut === 'function' && account?.view?.status === 'credential-stored'
   const signedOut = signIn !== null && typeof actions.signIn === 'function' && account?.view?.status === 'signed-out'
-  const accountT = actions.accountT?.() ?? (key => key)
-  const [confirm, setConfirm] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const [signOutError, setSignOutError] = useState('')
-  const askSignOut = async () => {
-    setSignOutError('')
-    let state = 'none'
-    try {
-      if (await ops.hasRunningAccountTasks?.()) state = 'running'
-    } catch { state = 'unknown' }
-    setConfirm(state)
-  }
-  const cancelSignOut = () => { setConfirm(null); setSignOutError('') }
-  const runSignOut = async () => {
-    setBusy(true)
-    setSignOutError('')
-    try {
-      await ops.signOut()
-      setConfirm(null)
-      setOpen(false)
-    } catch (error) {
-      setSignOutError(String(error?.message ?? error))
-    } finally {
-      setBusy(false)
-    }
-  }
   const tick = useViewport(open)
   const anchor = () => {
     const rect = button.current?.getBoundingClientRect()
@@ -1417,13 +1389,6 @@ export function AccountLauncher({ seat = true, settingsOpen, openSettings: seatO
   }
   useLayoutEffect(() => { if (open) anchor() }, [open, tick])
   const toggle = () => { if (!open) anchor(); setOpen(value => !value) }
-  // Closing the menu drops a half-finished sign-out confirm with it.
-  useEffect(() => {
-    if (open) return
-    setConfirm(null)
-    setSignOutError('')
-    setBusy(false)
-  }, [open])
   const openModels = actions.openModels
   const groups = [
     [
@@ -1435,36 +1400,24 @@ export function AccountLauncher({ seat = true, settingsOpen, openSettings: seatO
     ].filter(Boolean),
     typeof actions.setSurface === 'function' ? [[t('Classic Agent mode'), SwitchIcon, () => actions.setSurface('agent')]] : null,
   ].filter(Boolean)
-  if (signedIn) {
-    groups.push([[accountT('signOut'), SignOutIcon, askSignOut, undefined, true]])
-  } else if (signedOut) {
-    groups.push([[t('Sign in to DeepSeek'), SignInIcon, () => actions.signIn()]])
-  }
-  const confirmLabel = accountT('signOut')
-  const confirmText = accountT(confirm === 'running' ? 'signOutRunningDescription' : confirm === 'unknown' ? 'signOutUnknownDescription' : 'signOutDescription')
+  if (signedOut) groups.push([[t('Sign in to DeepSeek'), SignInIcon, () => actions.signIn()]])
   return h(Fragment, null,
     h('button', { ref: button, type: 'button', className: 'bt-account', 'aria-label': t('Account'), 'aria-haspopup': 'menu', 'aria-expanded': open, onClick: toggle },
       h('span', { className: 'bt-you', 'aria-hidden': true }, h(GearIcon))),
     open && box ? createPortal(h('div', { ref: menuRef, className: 'bt-menu bt-menu-up bt-account-menu', role: 'menu', 'aria-label': t('Account'), style: box },
-      confirm !== null ? h('div', { className: 'bt-confirm', role: 'alertdialog', 'aria-label': confirmLabel },
-        h('p', { className: 'bt-confirm-text' }, confirmText),
-        signOutError !== '' ? h('p', { className: 'bt-confirm-error', role: 'alert' }, signOutError) : null,
-        h('div', { className: 'bt-confirm-row' },
-          h('button', { type: 'button', className: 'bt-soft bt-soft-sm', onClick: cancelSignOut }, t('Cancel')),
-          h('button', { type: 'button', className: 'bt-confirm-go', disabled: busy, onClick: () => { void runSignOut() } }, confirmLabel)))
-        : groups.map((group, index) => h(Fragment, { key: index },
-          index > 0 ? h('div', { className: 'bt-menu-sep', role: 'separator' }) : null,
-          group.map(([label, Icon, run, hint, stay]) => h('button', {
-            key: label, type: 'button', role: 'menuitem',
-            onClick: () => {
-              if (stay !== true) setOpen(false)
-              try {
-                void Promise.resolve(run()).catch(error => actions.reportError?.(error, 'menu'))
-              } catch (error) {
-                actions.reportError?.(error, 'menu')
-              }
-            },
-          }, h(Icon), h('span', { className: 'bt-menu-label' }, label), hint ? h('span', { className: 'bt-menu-hint' }, hint) : null))))), document.body) : null)
+      groups.map((group, index) => h(Fragment, { key: index },
+        index > 0 ? h('div', { className: 'bt-menu-sep', role: 'separator' }) : null,
+        group.map(([label, Icon, run, hint, stay]) => h('button', {
+          key: label, type: 'button', role: 'menuitem',
+          onClick: () => {
+            if (stay !== true) setOpen(false)
+            try {
+              void Promise.resolve(run()).catch(error => actions.reportError?.(error, 'menu'))
+            } catch (error) {
+              actions.reportError?.(error, 'menu')
+            }
+          },
+        }, h(Icon), h('span', { className: 'bt-menu-label' }, label), hint ? h('span', { className: 'bt-menu-hint' }, hint) : null))))), document.body) : null)
 }
 
 // The desktop app keeps its main window hidden until the team interface has drawn
