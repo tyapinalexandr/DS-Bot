@@ -128,7 +128,6 @@
       "role:'dialog'": 1
     },
     "ds-bot/src/client/sidebar.js": {
-      "role:'alertdialog'": 1,
       "role:'dialog'": 1
     },
     "ds-bot/src/client/usage-page.js": {
