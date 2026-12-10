@@ -156,6 +156,19 @@ function SecondsField({ label, value, save, disabled = false }) {
   return h('input', { className: 'bt-input bt-set-number', type: 'number', min: 0, max: 600, step: 1, disabled, 'aria-label': label, value: text, onChange: event => setText(event.target.value), onBlur: commit, onKeyDown: event => { if (event.key === 'Enter') event.target.blur() } })
 }
 
+function hideTeamWorkspaceRow(prefs, actions, run, readOnly) {
+  if (typeof actions.setPrefs !== 'function') return null
+  return h(SetRow, {
+    label: t('Hide team workspace'),
+    hint: t('Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.'),
+  }, h(Switch, {
+    label: t('Hide team workspace'),
+    on: prefs.hideTeamWorkspace === true,
+    disabled: readOnly,
+    onChange: hide => run(actions.setPrefs({ hideTeamWorkspace: hide ? true : null })),
+  }))
+}
+
 export function GeneralPage({ roster, actions, run, dsh, openAdvanced = 0 }) {
   const items = (dsh?.items ?? []).map(row => row.id).filter(id => id !== '')
   const newBotDsh = NEW_BOT_ITEMS.filter(id => items.includes(id))
@@ -171,7 +184,8 @@ export function GeneralPage({ roster, actions, run, dsh, openAdvanced = 0 }) {
   return [
     // In Agent mode, keep the way back to Bot mode visible at the top.
     inAgentMode ? h(SetSection, { key: 'mode', title: t('Mode') },
-      h(SetRow, { label: t('Bot mode') }, h('button', { type: 'button', className: 'bt-send bt-soft-sm', onClick: () => actions.setSurface('bot') }, t('Switch')))) : null,
+      h(SetRow, { label: t('Bot mode') }, h('button', { type: 'button', className: 'bt-send bt-soft-sm', onClick: () => actions.setSurface('bot') }, t('Switch'))),
+      hideTeamWorkspaceRow(prefs, actions, run, readOnly)) : null,
     h(SetSection, { key: 'new-bots', title: t('New Bots') },
       h(SetRow, { label: t('Default model'), className: 'bt-set-model', tour: 'default-model' },
         h(ModelMenu, {
@@ -215,7 +229,8 @@ export function GeneralPage({ roster, actions, run, dsh, openAdvanced = 0 }) {
     h(NetworkSection, { key: 'network' }),
     actions.setSurface && !inAgentMode ? h(SetSection, { key: 'classic-mode', title: t('Mode') },
       h(SetRow, { label: t('Classic Agent mode') },
-        h('button', { type: 'button', className: 'bt-soft bt-soft-sm', onClick: () => actions.setSurface('agent') }, t('Switch')))) : null,
+        h('button', { type: 'button', className: 'bt-soft bt-soft-sm', onClick: () => actions.setSurface('agent') }, t('Switch'))),
+      hideTeamWorkspaceRow(prefs, actions, run, readOnly)) : null,
     h(SetSection, { key: 'more', className: 'bt-dsh-items' },
       h('button', {
         type: 'button',

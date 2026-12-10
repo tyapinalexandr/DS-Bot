@@ -380,6 +380,8 @@ export const ZH = {
   'This DSH cannot load connectors': '这个 DSH 不能加载连接器',
   'No such connector': '没有这个连接器',
   'Classic Agent mode': '经典 Agent 模式',
+  'Hide team workspace': '隐藏团队工作区',
+  'Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.': '在经典 Agent 模式中隐藏团队工作区及其聊天。Bot 模式仍会显示。',
   'Switch to classic Agent mode': '切换到经典 Agent 模式',
   'Bot mode': 'Bot 模式',
   'Switch': '切换',

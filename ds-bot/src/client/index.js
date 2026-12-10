@@ -74,6 +74,7 @@ import { SHORTCUTS_PAGE_CSS } from './shortcuts-page.js'
 import { registerPluginShortcuts } from './plugin-shortcuts.js'
 import { STORAGE } from './storage.js'
 import { freePriority, groupsFor, surfaceGroups, writeMode } from './surface.js'
+import { installTeamWorkspaceHide } from './team-workspace-hide.js'
 import './locales/all.js'
 import { installLocale, t } from './i18n.js'
 import { noteClientError, quietly } from './diagnostics.js'
@@ -1442,6 +1443,12 @@ export function apply(ctx) {
   ctx.effect(() => watchBotCompletions({
     roster, sessions: ctx.sessions.list, statuses: sessionStatus.source, unread: botCompletions, ui,
   }), 'ds-bot: sidebar completions')
+
+  ctx.effect(() => installTeamWorkspaceHide({
+    roster,
+    surface,
+    readWorkspaces: () => readServiceMember(ctx, 'workspaces', 'list'),
+  }), 'ds-bot: hide team workspace')
 
   ctx.effect(() => {
     const groups = surfaceGroups({ shell: installShell, conversation: installConversation }, {

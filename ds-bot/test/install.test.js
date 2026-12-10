@@ -325,6 +325,12 @@ test('the client channel answers from the saved state', async (t) => {
   assert.equal('enterToSend' in (await call('set-prefs', { enterToSend: true })).value, false)
   await call('set-prefs', { enterToSend: false })
   assert.equal('enterToSend' in (await call('set-prefs', { enterToSend: null })).value, false)
+  // The classic sidebar shows the team workspace until the user hides it.
+  assert.equal((await call('set-prefs', { hideTeamWorkspace: true })).value.hideTeamWorkspace, true)
+  assert.equal((await call('set-prefs', { hideTeamWorkspace: 'yes' })).value.hideTeamWorkspace, true)
+  assert.equal('hideTeamWorkspace' in (await call('set-prefs', { hideTeamWorkspace: false })).value, false)
+  await call('set-prefs', { hideTeamWorkspace: true })
+  assert.equal('hideTeamWorkspace' in (await call('set-prefs', { hideTeamWorkspace: null })).value, false)
   // A refusal from the team code keeps its message for the user.
   assert.deepEqual((await call('delete-bot', { id: 'nobody' })).error, { code: 'bot/refused', message: 'Unknown Bot', details: {} })
   // Off the Desktop profile there are no Bot browsers.

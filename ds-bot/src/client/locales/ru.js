@@ -505,6 +505,8 @@ export const RU = {
   "This DSH cannot load connectors": "Этот DSH не может загрузить коннекторы",
   "No such connector": "Нет такого коннектора",
   "Classic Agent mode": "Классический режим агента",
+  "Hide team workspace": "Скрыть рабочую область команды",
+  "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "Скрывает рабочую область команды и чаты в ней из классического режима агента. В режиме Bot они остаются.",
   "Switch to classic Agent mode": "Перейти в классический режим агента",
   "Bot mode": "Режим Bot",
   "Switch": "Переключить",

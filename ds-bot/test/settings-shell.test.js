@@ -759,6 +759,28 @@ test('General settings puts the Classic Agent mode switch at top level (outside 
   assert.deepEqual(calls, ['agent'])
 })
 
+test('General settings can hide the team workspace from Classic Agent mode', () => {
+  const calls = []
+  const tree = SettingsDialog({
+    page: 'general', id: null,
+    roster: { ...roster, prefs: { hideTeamWorkspace: true } },
+    useUpdate: pick => pick({}),
+    actions: {
+      closeSettings() {}, openSettings() {}, setSurface() {},
+      setPrefs: prefs => { calls.push(prefs); return prefs },
+    },
+  })
+  const [general] = walk(tree, node => typeof node.type === 'function' && node.type.name === 'GeneralPage')
+  const [row] = walk(general.type({ ...general.props, openAdvanced: false }), node => node.props?.label === 'Hide team workspace')
+  assert.ok(row !== undefined, 'hide control is visible without Advanced')
+  const [sw] = walk(row, node => node.type?.name === 'Switch')
+  assert.equal(sw.props.on, true)
+  sw.props.onChange(false)
+  assert.equal(calls.length, 1)
+  assert.equal(Object.hasOwn(calls[0], 'hideTeamWorkspace'), true)
+  assert.equal(calls[0].hideTeamWorkspace, null)
+})
+
 // The seat is `single`: DSH draws only the lowest-priority entry, and an entry whose
 // component crashed is set aside. A registration that succeeds is not a shell on screen.
 const fakeSlots = () => {

@@ -521,6 +521,8 @@ export const DE = {
   'This DSH cannot load connectors': 'Dieses DSH kann keine Konnektoren laden',
   'No such connector': 'Konnektor nicht gefunden',
   'Classic Agent mode': 'Klassischer Agent-Modus',
+  'Hide team workspace': 'Team-Arbeitsbereich ausblenden',
+  'Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.': 'Blendet den Team-Arbeitsbereich und seine Chats im klassischen Agent-Modus aus. Der Bot-Modus zeigt sie weiter.',
   'Switch to classic Agent mode': 'Zum klassischen Agent-Modus wechseln',
   'Bot mode': 'Bot-Modus',
   'Switch': 'Wechseln',

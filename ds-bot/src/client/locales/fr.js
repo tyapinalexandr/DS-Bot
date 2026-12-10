@@ -518,6 +518,8 @@ export const FR = {
   "This DSH cannot load connectors": "Ce DSH ne peut pas charger les connecteurs",
   "No such connector": "Connecteur introuvable",
   "Classic Agent mode": "Mode Agent classique",
+  "Hide team workspace": "Masquer l’espace de travail de l’équipe",
+  "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "Masque l’espace de travail de l’équipe et ses discussions dans le mode Agent classique. Le mode Bot continue de les afficher.",
   "Switch to classic Agent mode": "Passer au mode Agent classique",
   "Bot mode": "Mode Bot",
   "Switch": "Basculer",

@@ -427,6 +427,8 @@ var init_zh = __esm({
       "This DSH cannot load connectors": "这个 DSH 不能加载连接器",
       "No such connector": "没有这个连接器",
       "Classic Agent mode": "经典 Agent 模式",
+      "Hide team workspace": "隐藏团队工作区",
+      "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "在经典 Agent 模式中隐藏团队工作区及其聊天。Bot 模式仍会显示。",
       "Switch to classic Agent mode": "切换到经典 Agent 模式",
       "Bot mode": "Bot 模式",
       "Switch": "切换",
@@ -3957,7 +3959,9 @@ var init_zh_tw = __esm({
       "Remaining quota unknown": "剩餘額度未知",
       "Quota exhausted": "額度已用盡",
       "{percent} remaining": "剩餘 {percent}",
-      "Resets: {time}": "重設時間：{time}"
+      "Resets: {time}": "重設時間：{time}",
+      "Hide team workspace": "隱藏團隊工作區",
+      "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "在經典 Agent 模式中隱藏團隊工作區及其聊天。Bot 模式仍會顯示。"
     };
   }
 });
@@ -4490,6 +4494,8 @@ var init_ja = __esm({
       "This DSH cannot load connectors": "この DSH ではコネクタを読み込めません",
       "No such connector": "該当するコネクタがありません",
       "Classic Agent mode": "クラシック Agent モード",
+      "Hide team workspace": "チームのワークスペースを隠す",
+      "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "クラシック Agent モードではチームのワークスペースとそのチャットを隠します。Bot モードでは表示したままです。",
       "Switch to classic Agent mode": "クラシック Agent モードに切り替え",
       "Bot mode": "Bot モード",
       "Switch": "切り替え",
@@ -8853,6 +8859,8 @@ var init_ko = __esm({
       "This DSH cannot load connectors": "이 DSH에서는 커넥터를 불러올 수 없습니다",
       "No such connector": "해당 커넥터가 없습니다",
       "Classic Agent mode": "클래식 Agent 모드",
+      "Hide team workspace": "팀 작업 영역 숨기기",
+      "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "클래식 Agent 모드에서 팀 작업 영역과 그 안의 채팅을 숨깁니다. Bot 모드에서는 그대로 보입니다.",
       "Switch to classic Agent mode": "클래식 Agent 모드로 전환",
       "Bot mode": "Bot 모드",
       "Switch": "전환",
@@ -13259,6 +13267,8 @@ var init_es = __esm({
       "This DSH cannot load connectors": "Este DSH no puede cargar conectores",
       "No such connector": "No existe ese conector",
       "Classic Agent mode": "Modo Agente clásico",
+      "Hide team workspace": "Ocultar el espacio de trabajo del equipo",
+      "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "Oculta el espacio de trabajo del equipo y sus chats en el modo Agente clásico. El modo Bot sigue mostrándolos.",
       "Switch to classic Agent mode": "Cambiar al modo Agente clásico",
       "Bot mode": "Modo Bot",
       "Switch": "Cambiar",
@@ -17663,6 +17673,8 @@ var init_fr = __esm({
       "This DSH cannot load connectors": "Ce DSH ne peut pas charger les connecteurs",
       "No such connector": "Connecteur introuvable",
       "Classic Agent mode": "Mode Agent classique",
+      "Hide team workspace": "Masquer l’espace de travail de l’équipe",
+      "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "Masque l’espace de travail de l’équipe et ses discussions dans le mode Agent classique. Le mode Bot continue de les afficher.",
       "Switch to classic Agent mode": "Passer au mode Agent classique",
       "Bot mode": "Mode Bot",
       "Switch": "Basculer",
@@ -22026,6 +22038,8 @@ var init_de = __esm({
       "This DSH cannot load connectors": "Dieses DSH kann keine Konnektoren laden",
       "No such connector": "Konnektor nicht gefunden",
       "Classic Agent mode": "Klassischer Agent-Modus",
+      "Hide team workspace": "Team-Arbeitsbereich ausblenden",
+      "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "Blendet den Team-Arbeitsbereich und seine Chats im klassischen Agent-Modus aus. Der Bot-Modus zeigt sie weiter.",
       "Switch to classic Agent mode": "Zum klassischen Agent-Modus wechseln",
       "Bot mode": "Bot-Modus",
       "Switch": "Wechseln",
@@ -26417,6 +26431,8 @@ var init_ru = __esm({
       "This DSH cannot load connectors": "Этот DSH не может загрузить коннекторы",
       "No such connector": "Нет такого коннектора",
       "Classic Agent mode": "Классический режим агента",
+      "Hide team workspace": "Скрыть рабочую область команды",
+      "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "Скрывает рабочую область команды и чаты в ней из классического режима агента. В режиме Bot они остаются.",
       "Switch to classic Agent mode": "Перейти в классический режим агента",
       "Bot mode": "Режим Bot",
       "Switch": "Переключить",
@@ -82900,6 +82916,7 @@ var SEARCH_ENTRIES = [
   { id: "notifications", label: "Notifications", group: "General", page: "general", icon: "general", expandAdvanced: true, keywords: "notify alert desktop badge mute system notifications 通知 提醒 桌面通知 角标 静音" },
   { id: "permission", label: "Default permissions", group: "General", page: "general", icon: "general", keywords: "permission permissions default preset sandbox approval full access workspace read only 权限 默认权限 预设 沙箱 审批" },
   { id: "mode", label: "Classic Agent mode", group: "General", page: "general", icon: "general", requiresSurface: true, keywords: "bot mode agent mode surface 经典模式 切换" },
+  { id: "hide-team-workspace", label: "Hide team workspace", group: "General", page: "general", icon: "general", requiresSurface: true, keywords: "classic agent mode workspace chats hide sidebar 经典 工作区 隐藏 聊天" },
   { id: "shortcuts", label: "Keyboard shortcuts", group: "General", page: "shortcuts", icon: "shortcuts", keywords: "shortcut hotkey keybind keyboard browser inbox switch bot mode 快捷键 热键 按键 绑定 浏览器 经典模式 收件箱 切换" },
   { id: "appearance", label: "Appearance", group: "Appearance", page: "appearance", icon: "appearance", keywords: "theme accent color dark light font size background material mica vibrancy corners density stylesheet css 主题 强调色 颜色 深色 浅色 字体 字号 背景 材质 窗口材质 圆角 密度 样式表" },
   { id: "layout", label: "Message layout", group: "Appearance", page: "appearance", icon: "appearance", keywords: "bubble flat text bubble width text width show thinking 气泡 平铺 宽度 气泡宽度 正文宽度 显示思考过程 思考" },
@@ -84811,6 +84828,18 @@ function SecondsField({ label, value, save, disabled = false }) {
     if (event.key === "Enter") event.target.blur();
   } });
 }
+function hideTeamWorkspaceRow(prefs, actions, run2, readOnly) {
+  if (typeof actions.setPrefs !== "function") return null;
+  return (0, import_react91.createElement)(SettingRow, {
+    label: t("Hide team workspace"),
+    hint: t("Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.")
+  }, (0, import_react91.createElement)(Switch, {
+    label: t("Hide team workspace"),
+    on: prefs.hideTeamWorkspace === true,
+    disabled: readOnly,
+    onChange: (hide) => run2(actions.setPrefs({ hideTeamWorkspace: hide ? true : null }))
+  }));
+}
 function GeneralPage({ roster, actions, run: run2, dsh, openAdvanced = 0 }) {
   const items = (dsh?.items ?? []).map((row) => row.id).filter((id) => id !== "");
   const newBotDsh = NEW_BOT_ITEMS.filter((id) => items.includes(id));
@@ -84830,7 +84859,8 @@ function GeneralPage({ roster, actions, run: run2, dsh, openAdvanced = 0 }) {
     inAgentMode ? (0, import_react91.createElement)(
       SettingSection,
       { key: "mode", title: t("Mode") },
-      (0, import_react91.createElement)(SettingRow, { label: t("Bot mode") }, (0, import_react91.createElement)("button", { type: "button", className: "bt-send bt-soft-sm", onClick: () => actions.setSurface("bot") }, t("Switch")))
+      (0, import_react91.createElement)(SettingRow, { label: t("Bot mode") }, (0, import_react91.createElement)("button", { type: "button", className: "bt-send bt-soft-sm", onClick: () => actions.setSurface("bot") }, t("Switch"))),
+      hideTeamWorkspaceRow(prefs, actions, run2, readOnly)
     ) : null,
     (0, import_react91.createElement)(
       SettingSection,
@@ -84917,7 +84947,8 @@ function GeneralPage({ roster, actions, run: run2, dsh, openAdvanced = 0 }) {
         SettingRow,
         { label: t("Classic Agent mode") },
         (0, import_react91.createElement)("button", { type: "button", className: "bt-soft bt-soft-sm", onClick: () => actions.setSurface("agent") }, t("Switch"))
-      )
+      ),
+      hideTeamWorkspaceRow(prefs, actions, run2, readOnly)
     ) : null,
     (0, import_react91.createElement)(
       SettingSection,
@@ -98698,6 +98729,132 @@ function registerPluginShortcuts(shortcuts, { onError, ...deps }) {
   };
 }
 
+// src/client/team-workspace-hide.js
+function teamWorkspaceHidden(mode, prefs) {
+  return mode === "agent" && prefs?.hideTeamWorkspace === true;
+}
+function teamSessionIds(items, workspaceId) {
+  const row = items?.find((item) => item?.workspaceId === workspaceId);
+  return Array.isArray(row?.sessionIds) ? row.sessionIds : [];
+}
+function teamWorkspaceTitle(items, workspaceId) {
+  const title = items?.find((item) => item?.workspaceId === workspaceId)?.title;
+  if (typeof title !== "string" || title === "" || title === "default-workspace") return "";
+  return title;
+}
+function cssAttr(value) {
+  const text = String(value);
+  if (typeof globalThis.CSS?.escape === "function") return CSS.escape(text);
+  return text.replace(/["\\]/g, "\\$&");
+}
+function teamHideCss(workspaceId, sessionIds) {
+  if (typeof workspaceId !== "string" || workspaceId === "") return "";
+  const seen = /* @__PURE__ */ new Set();
+  const ids = [];
+  for (const id of sessionIds ?? []) {
+    if (typeof id !== "string" || id === "" || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  const selectors = [
+    `[data-row-key="${cssAttr(`workspace:${workspaceId}`)}"]`,
+    `[data-row-key="${cssAttr(`overflow:${workspaceId}`)}"]`,
+    ...ids.map((id) => `[data-row-key="${cssAttr(`session:${id}`)}"]`),
+    "[data-ds-bot-team-hide]"
+  ];
+  return `${selectors.join(",")}{display:none!important}`;
+}
+function markTeamSearchRows(root, title) {
+  if (!root || typeof root.querySelectorAll !== "function") return;
+  const want = typeof title === "string" ? title : "";
+  for (const el of root.querySelectorAll('[data-sidebar-list-area] [role="treeitem"]')) {
+    if (typeof el.hasAttribute === "function" && el.hasAttribute("data-row-key")) continue;
+    const label = el.children?.[1]?.children?.[0]?.textContent ?? "";
+    if (want !== "" && label === want) el.setAttribute("data-ds-bot-team-hide", "");
+    else el.removeAttribute("data-ds-bot-team-hide");
+  }
+}
+function clearSearchMarks(doc) {
+  if (typeof doc.querySelectorAll !== "function") return;
+  for (const el of doc.querySelectorAll("[data-ds-bot-team-hide]")) el.removeAttribute("data-ds-bot-team-hide");
+}
+function installTeamWorkspaceHide({
+  roster,
+  surface,
+  readWorkspaces = () => null,
+  doc = globalThis.document
+} = {}) {
+  if (!doc?.head || typeof doc.createElement !== "function") return () => {
+  };
+  const style = doc.createElement("style");
+  if (style.dataset) style.dataset.dsBot = "team-workspace-hide";
+  doc.head.appendChild(style);
+  let css = "";
+  let watch2 = null;
+  let watched = void 0;
+  const itemsOf = () => readWorkspaces()?.getSnapshot?.()?.items ?? [];
+  const applyMarks = () => {
+    const snap = roster.getSnapshot();
+    if (!teamWorkspaceHidden(surface.getSnapshot().mode, snap.prefs)) return;
+    markTeamSearchRows(doc, teamWorkspaceTitle(itemsOf(), snap.workspaceId));
+  };
+  const ensureWatch = () => {
+    const area = typeof doc.querySelector === "function" ? doc.querySelector("[data-sidebar-list-area]") : null;
+    const target = area ?? doc.body ?? null;
+    if (target === watched) return;
+    watch2?.disconnect();
+    watched = target;
+    if (!target || typeof MutationObserver !== "function") return;
+    watch2 = new MutationObserver(() => {
+      if (!teamWorkspaceHidden(surface.getSnapshot().mode, roster.getSnapshot().prefs)) return;
+      const next = typeof doc.querySelector === "function" ? doc.querySelector("[data-sidebar-list-area]") : null;
+      if ((next ?? doc.body ?? null) !== watched) ensureWatch();
+      applyMarks();
+    });
+    watch2.observe(target, { childList: true, subtree: true });
+  };
+  let list = null;
+  let offList = () => {
+  };
+  let sync2 = () => {
+  };
+  const bindList = () => {
+    const next = readWorkspaces();
+    if (next === list) return;
+    offList();
+    list = next;
+    offList = typeof next?.subscribe === "function" ? next.subscribe(() => sync2()) : () => {
+    };
+  };
+  sync2 = () => {
+    bindList();
+    const snap = roster.getSnapshot();
+    const on = teamWorkspaceHidden(surface.getSnapshot().mode, snap.prefs);
+    const next = on ? teamHideCss(snap.workspaceId, teamSessionIds(itemsOf(), snap.workspaceId)) : "";
+    if (next !== css) {
+      css = next;
+      style.textContent = next;
+    }
+    if (!on) {
+      watch2?.disconnect();
+      watch2 = null;
+      watched = void 0;
+      clearSearchMarks(doc);
+      return;
+    }
+    ensureWatch();
+    applyMarks();
+  };
+  const offs = [roster.subscribe(sync2), surface.subscribe(sync2)];
+  sync2();
+  return () => {
+    for (const off of offs) off();
+    offList();
+    watch2?.disconnect();
+    style.remove?.();
+  };
+}
+
 // src/client/locales/all.js
 init_zh();
 init_zh_tw();
@@ -101329,6 +101486,11 @@ ${rules.join("\n")}` : rules.join("\n");
     unread: botCompletions,
     ui
   }), "ds-bot: sidebar completions");
+  ctx.effect(() => installTeamWorkspaceHide({
+    roster,
+    surface,
+    readWorkspaces: () => readServiceMember(ctx, "workspaces", "list")
+  }), "ds-bot: hide team workspace");
   ctx.effect(() => {
     const groups = surfaceGroups({ shell: installShell, conversation: installConversation }, {
       onError: (_group, error) => actions.reportError(new Error(t("Bot mode could not be set up here: {error}", { error: error?.message ?? String(error) })), "surface")

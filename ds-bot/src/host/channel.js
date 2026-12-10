@@ -860,6 +860,10 @@ export function install(rt) {
       if (body.enterToSend === false) state.prefs.enterToSend = false
       else if (body.enterToSend === true || body.enterToSend === null) delete state.prefs.enterToSend
     }
+    if (body.hideTeamWorkspace !== undefined) {
+      if (body.hideTeamWorkspace === true) state.prefs.hideTeamWorkspace = true
+      else if (body.hideTeamWorkspace === false || body.hideTeamWorkspace === null) delete state.prefs.hideTeamWorkspace
+    }
     if (body.runningEnter !== undefined) {
       if (body.runningEnter === 'steer') state.prefs.runningEnter = 'steer'
       else if (body.runningEnter === 'queue' || body.runningEnter === null) delete state.prefs.runningEnter
