@@ -72,6 +72,7 @@ import { APPEARANCE_PAGE_CSS } from './appearance-page.js'
 import { SHORTCUTS_PAGE_CSS } from './shortcuts-page.js'
 import { registerPluginShortcuts } from './plugin-shortcuts.js'
 import { resolveMouseShortcutEvent } from './shortcuts-model.js'
+import { settingsBackTarget } from './settings-back.js'
 import {
   attachMouseNavigation,
   canonicalNavigationTarget,
@@ -1506,9 +1507,20 @@ export function apply(ctx) {
         if (res.matchedId !== 'history-back' && res.matchedId !== 'history-forward') {
           return { id: null, matchedId: res.matchedId, bound: res.bound, binding: res.binding }
         }
+        // Settings swallows the back gesture (the dialog blocks session history and
+        // preventDefault stops the browser). Walk the settings stack instead.
+        if (uiSnap.settings && res.matchedId === 'history-back') {
+          return { id: 'settings-back', matchedId: res.matchedId, bound: true, binding: res.binding }
+        }
         return res
       },
       onCommand: (id) => {
+        if (id === 'settings-back') {
+          const next = settingsBackTarget(ui.getSnapshot().settings)
+          if (next.close) actions.closeSettings()
+          else actions.openSettings(next.page, next.id)
+          return
+        }
         const direction = id === 'history-back' ? 'back' : id === 'history-forward' ? 'forward' : null
         if (!direction) return
         syncHistory()

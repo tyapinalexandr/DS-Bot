@@ -21,6 +21,7 @@ import { requestWindowReload } from './reload-action.js'
 import { t } from './i18n.js'
 import { runningEnterMode } from './enter-key.js'
 import { PREFERENCE_ITEMS, SettingsPreferences } from './settings-preferences.js'
+import { settingsBackTarget } from './settings-back.js'
 import { isShortcutRecording } from './shortcuts-model.js'
 import { isImeComposing } from './enter-key.js'
 import {
@@ -714,7 +715,11 @@ export function SettingsDialog({ page, id, roster, actions, useUpdate, leaving =
   const label = section ? section.label : creatingBot ? t('New Bot') : enginePlugins ? t('Engine plugins') : atHome && narrowNav ? t('Settings') : t(activeGroup.label)
   // Phone width: the rail hides and Overview lists the pages, so each page leads back there.
   const back = bot || creatingBot ? t('Back to Bots') : room ? t('Back to group chats') : usageFocus ? t('All usage') : providerRoute ? t('Back to models') : enginePlugins ? t('Back to Plugins') : narrowNav && !atHome ? t('Settings') : null
-  const goBack = () => actions.openSettings(depth > 0 || usageFocus ? shown : 'overview')
+  const goBack = () => {
+    const next = settingsBackTarget({ page: shown, id: (depth > 0 || usageFocus) && typeof id === 'string' ? id : null })
+    if (next.close) close()
+    else actions.openSettings(next.page, next.id)
+  }
   const navKey = section ? `dsh:${section.id}` : activeGroup.id
   const lookPrefs = roster?.prefs?.appearance
   const layoutSyncKey = `${lookPrefs?.fontSize ?? ''}:${lookPrefs?.lineHeight ?? ''}:${lookPrefs?.density ?? ''}:${lookPrefs?.font ?? ''}:${t('Appearance')}`
@@ -1178,7 +1183,7 @@ export function SettingsDialog({ page, id, roster, actions, useUpdate, leaving =
           lastGroups.map(groupButton))),
       h('div', { className: 'bt-settings-main' },
         h('div', { className: 'bt-settings-head', 'data-parts': domainPages ? '' : undefined },
-          back ? h('button', { type: 'button', className: 'bt-icon-btn', 'aria-label': back, title: back, onClick: goBack }, h(ChevronLeftIcon)) : null,
+          back ? h('button', { type: 'button', className: 'bt-icon-btn', 'data-settings-back': '', 'aria-label': back, title: back, onClick: goBack }, h(ChevronLeftIcon)) : null,
           h('h2', { key: bot?.id ?? (creatingBot ? 'new' : null) ?? room?.id ?? section?.id ?? providerRoute ?? (enginePlugins ? 'dsh' : activeGroup.id) }, bot?.name ?? room?.name ?? label),
           h('div', { className: 'bt-settings-head-end' },
             dsh ? h('div', { className: 'bt-settings-actions' }, dsh.renderSlot('settings.action', {})) : null,

@@ -69676,6 +69676,22 @@ function settingsPreferences(ctx) {
   };
 }
 
+// src/client/settings-back.js
+var GROUP_ALIASES = { team: "bots", connect: "connectors", tools: "computer", guide: "overview" };
+var providerRoute = (id) => id === "add" || id === "custom" || /^(?:provider|new):./.test(id);
+var enginePlugins = (page, id) => page === "plugins" && (id === "dsh" || id.startsWith("dsh:")) || page === "dsh" && (id === "plugins" || id.startsWith("plugins"));
+function settingsBackTarget(settings) {
+  const page = typeof settings?.page === "string" && settings.page !== "" ? settings.page : "overview";
+  const id = typeof settings?.id === "string" && settings.id !== "" ? settings.id : null;
+  const resolved = GROUP_ALIASES[page] ?? page;
+  if (id !== null && enginePlugins(page === "dsh" ? page : resolved, id)) return { page: "plugins", id: null };
+  if (id !== null && (resolved === "bots" || resolved === "groups" || resolved === "usage" || resolved === "models" && providerRoute(id))) {
+    return { page: resolved, id: null };
+  }
+  if (resolved === "overview") return { close: true };
+  return { page: "overview", id: null };
+}
+
 // src/client/shortcuts-model.js
 init_text();
 var STORAGE_KEY = "ds-bot.shortcuts.v1";
@@ -86162,7 +86178,7 @@ var NAV_GROUPS = [
     section: "last"
   }
 ];
-var GROUP_ALIASES = { team: "bots", connect: "connectors", tools: "computer", guide: "overview" };
+var GROUP_ALIASES2 = { team: "bots", connect: "connectors", tools: "computer", guide: "overview" };
 var MERGED_SECTIONS = /* @__PURE__ */ new Set(["general", "models", "plugins", "web-search", "engine-diagnostics", "account"]);
 var DIAGNOSTIC_TARGETS = /* @__PURE__ */ new Set(["shell", "agent-loop", "subagent", "inventory"]);
 var LOOK_ITEMS = ["appearance", "font-size"];
@@ -86848,11 +86864,11 @@ function SettingsDialog({ page, id, roster, actions, useUpdate, leaving = false,
   const isDiagRoute = directDiag || legacyDiag;
   const diagSubTarget = isDiagRoute ? rawSubTarget ?? "" : null;
   const legacyEnginePlugins = !legacyWebSearch && !legacyDiag && page === "dsh" && rawSectionId === "plugins" && hasSection(dsh, "plugins");
-  const resolvedPage = legacyAccount ? "account" : legacyWebSearch ? "web-search" : legacyEnginePlugins || legacyDiag ? "plugins" : GROUP_ALIASES[page] ?? (page === "models" && !hasProviders ? "bot-models" : page);
+  const resolvedPage = legacyAccount ? "account" : legacyWebSearch ? "web-search" : legacyEnginePlugins || legacyDiag ? "plugins" : GROUP_ALIASES2[page] ?? (page === "models" && !hasProviders ? "bot-models" : page);
   const [sectionId, subTarget] = legacyEnginePlugins || resolvedPage === "plugins" && rawSectionId === "dsh" && !legacyDiag ? ["plugins", rawSubTarget] : [rawSectionId, rawSubTarget];
   const section = resolvedPage === "dsh" ? extra.find((row) => row.id === sectionId) : void 0;
-  const providerRoute = resolvedPage === "models" && hasProviders && typeof id === "string" && (id === "add" || id === "custom" || /^(?:provider|new):./.test(id)) ? id : null;
-  const enginePlugins = (legacyEnginePlugins || resolvedPage === "plugins" && rawSectionId === "dsh" && !legacyDiag) && hasSection(dsh, "plugins");
+  const providerRoute2 = resolvedPage === "models" && hasProviders && typeof id === "string" && (id === "add" || id === "custom" || /^(?:provider|new):./.test(id)) ? id : null;
+  const enginePlugins2 = (legacyEnginePlugins || resolvedPage === "plugins" && rawSectionId === "dsh" && !legacyDiag) && hasSection(dsh, "plugins");
   const validPage = groups.some((group) => group.pages.some(([key]) => key === resolvedPage));
   const shown = section ? "dsh" : validPage ? resolvedPage : "overview";
   const creatingBot = shown === "bots" && id === "new";
@@ -86860,11 +86876,15 @@ function SettingsDialog({ page, id, roster, actions, useUpdate, leaving = false,
   const room2 = shown === "groups" && id ? roster.roomsById[id] : void 0;
   const activeGroup = section ? null : groups.find((group) => group.pages.some(([key]) => key === shown)) ?? groups[0];
   const usageFocus = shown === "usage" && id ? id : null;
-  const depth = bot || creatingBot || room2 || enginePlugins || providerRoute ? 1 : 0;
+  const depth = bot || creatingBot || room2 || enginePlugins2 || providerRoute2 ? 1 : 0;
   const atHome = shown === "overview";
-  const label = section ? section.label : creatingBot ? t("New Bot") : enginePlugins ? t("Engine plugins") : atHome && narrowNav ? t("Settings") : t(activeGroup.label);
-  const back = bot || creatingBot ? t("Back to Bots") : room2 ? t("Back to group chats") : usageFocus ? t("All usage") : providerRoute ? t("Back to models") : enginePlugins ? t("Back to Plugins") : narrowNav && !atHome ? t("Settings") : null;
-  const goBack = () => actions.openSettings(depth > 0 || usageFocus ? shown : "overview");
+  const label = section ? section.label : creatingBot ? t("New Bot") : enginePlugins2 ? t("Engine plugins") : atHome && narrowNav ? t("Settings") : t(activeGroup.label);
+  const back = bot || creatingBot ? t("Back to Bots") : room2 ? t("Back to group chats") : usageFocus ? t("All usage") : providerRoute2 ? t("Back to models") : enginePlugins2 ? t("Back to Plugins") : narrowNav && !atHome ? t("Settings") : null;
+  const goBack = () => {
+    const next = settingsBackTarget({ page: shown, id: (depth > 0 || usageFocus) && typeof id === "string" ? id : null });
+    if (next.close) close();
+    else actions.openSettings(next.page, next.id);
+  };
   const navKey = section ? `dsh:${section.id}` : activeGroup.id;
   const lookPrefs = roster?.prefs?.appearance;
   const layoutSyncKey = `${lookPrefs?.fontSize ?? ""}:${lookPrefs?.lineHeight ?? ""}:${lookPrefs?.density ?? ""}:${lookPrefs?.font ?? ""}:${t("Appearance")}`;
@@ -86897,7 +86917,7 @@ function SettingsDialog({ page, id, roster, actions, useUpdate, leaving = false,
   (0, import_react91.useEffect)(() => {
     anchors.box.current?.querySelector?.('[aria-selected="true"], [aria-current=location]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [activePart]);
-  const pageKey = parts ? `group:${activeGroup.id}` : `${shown}:${bot?.id ?? (creatingBot ? "new" : null) ?? room2?.id ?? section?.id ?? providerRoute ?? (enginePlugins ? "dsh" : shown === "schedules" ? id ?? "" : "")}`;
+  const pageKey = parts ? `group:${activeGroup.id}` : `${shown}:${bot?.id ?? (creatingBot ? "new" : null) ?? room2?.id ?? section?.id ?? providerRoute2 ?? (enginePlugins2 ? "dsh" : shown === "schedules" ? id ?? "" : "")}`;
   const anchored = (0, import_react91.useRef)(null);
   const requests = (0, import_react91.useRef)({ pageKey, route: null, parts: {} });
   if (requests.current.pageKey !== pageKey) requests.current = { pageKey, route: null, parts: {} };
@@ -86946,7 +86966,7 @@ function SettingsDialog({ page, id, roster, actions, useUpdate, leaving = false,
   };
   const diagOpenToken = isDiagRoute ? jump + 1 : 0;
   (0, import_react91.useEffect)(() => {
-    if (shown !== "plugins" || enginePlugins || !isDiagRoute) return void 0;
+    if (shown !== "plugins" || enginePlugins2 || !isDiagRoute) return void 0;
     let stopped = false;
     const scrollToDiag = () => {
       if (stopped) return;
@@ -86977,7 +86997,7 @@ function SettingsDialog({ page, id, roster, actions, useUpdate, leaving = false,
       clearTimeout(stopObserve);
       observer2?.disconnect();
     };
-  }, [shown, enginePlugins, isDiagRoute, diagSubTarget, diagOpenToken]);
+  }, [shown, enginePlugins2, isDiagRoute, diagSubTarget, diagOpenToken]);
   (0, import_react91.useEffect)(() => {
     if (shown !== "general" || advancedToken === 0 || !pendingAdvancedScroll.current) return void 0;
     userScrolled.current = false;
@@ -87326,7 +87346,7 @@ function SettingsDialog({ page, id, roster, actions, useUpdate, leaving = false,
         shown === "account" && hasAccount ? (0, import_react91.createElement)("div", { className: "bt-dsh-section" }, dsh.renderSlot("settings.section", { close, openModels: () => actions.openSettings("models") }, { only: "account" })) : null,
         shown === "general" ? (0, import_react91.createElement)(GeneralPage, { roster, actions, run: run2, dsh, openAdvanced: advancedToken }) : null,
         shown === "appearance" ? (0, import_react91.createElement)(AppearancePage, { roster, actions, run: run2, Section: SettingSection, Row: SettingRow, Choice, Switch, ownWindow: dsh?.ownWindow ?? dsh === void 0, dshRows: lookRows(dsh) }) : null,
-        shown === "plugins" && !enginePlugins ? (0, import_react91.createElement)(PluginsPage, {
+        shown === "plugins" && !enginePlugins2 ? (0, import_react91.createElement)(PluginsPage, {
           roster,
           actions,
           viewCache: pluginsView,
@@ -87337,13 +87357,13 @@ function SettingsDialog({ page, id, roster, actions, useUpdate, leaving = false,
           openEnginePlugins: hasSection(dsh, "plugins") ? () => actions.openSettings("plugins", "dsh") : null,
           engineDiagnostics: hasEngineDiagnostics ? dsh.renderSlot("settings.section", { close, subTarget: diagSubTarget, openToken: diagOpenToken }, { only: "engine-diagnostics" }) : null
         }) : null,
-        enginePlugins ? (0, import_react91.createElement)("div", { className: "bt-dsh-section" }, dsh.renderSlot("settings.section", { close, subTarget, jump }, { only: "plugins" })) : null,
+        enginePlugins2 ? (0, import_react91.createElement)("div", { className: "bt-dsh-section" }, dsh.renderSlot("settings.section", { close, subTarget, jump }, { only: "plugins" })) : null,
         section ? (0, import_react91.createElement)("div", { className: "bt-dsh-section" }, dsh.renderSlot("settings.section", { close, subTarget, openModels: () => actions.openSettings("models") }, { only: section.id })) : null,
         creatingBot ? (0, import_react91.createElement)("div", { className: "bt-settings-form" }, (0, import_react91.createElement)(CreateBot, { roster, actions, inline: true, onBack: () => actions.openSettings("bots"), onCreated: (created) => actions.openSettings("bots", created.id) })) : null,
-        providerRoute ? (0, import_react91.createElement)(ProviderPage, { key: providerRoute, route: providerRoute, actions, roster }) : null,
+        providerRoute2 ? (0, import_react91.createElement)(ProviderPage, { key: providerRoute2, route: providerRoute2, actions, roster }) : null,
         bot ? (0, import_react91.createElement)("div", { className: "bt-settings-form" }, (0, import_react91.createElement)(BotSettingsForm, { key: bot.id, bot, roster, actions, run: run2 })) : null,
         room2 ? (0, import_react91.createElement)("div", { className: "bt-settings-form" }, (0, import_react91.createElement)(GroupSettingsForm, { key: room2.id, room: room2, roster, actions, run: run2 })) : null,
-        !parts && !atHome && !bot && !creatingBot && !room2 && !enginePlugins && !providerRoute && !section && !["account", "general", "appearance", "plugins", "usage"].includes(shown) ? partPage(shown) : null
+        !parts && !atHome && !bot && !creatingBot && !room2 && !enginePlugins2 && !providerRoute2 && !section && !["account", "general", "appearance", "plugins", "usage"].includes(shown) ? partPage(shown) : null
       )
     );
   };
@@ -87389,8 +87409,8 @@ function SettingsDialog({ page, id, roster, actions, useUpdate, leaving = false,
         (0, import_react91.createElement)(
           "div",
           { className: "bt-settings-head", "data-parts": domainPages ? "" : void 0 },
-          back ? (0, import_react91.createElement)("button", { type: "button", className: "bt-icon-btn", "aria-label": back, title: back, onClick: goBack }, (0, import_react91.createElement)(ChevronLeftIcon)) : null,
-          (0, import_react91.createElement)("h2", { key: bot?.id ?? (creatingBot ? "new" : null) ?? room2?.id ?? section?.id ?? providerRoute ?? (enginePlugins ? "dsh" : activeGroup.id) }, bot?.name ?? room2?.name ?? label),
+          back ? (0, import_react91.createElement)("button", { type: "button", className: "bt-icon-btn", "data-settings-back": "", "aria-label": back, title: back, onClick: goBack }, (0, import_react91.createElement)(ChevronLeftIcon)) : null,
+          (0, import_react91.createElement)("h2", { key: bot?.id ?? (creatingBot ? "new" : null) ?? room2?.id ?? section?.id ?? providerRoute2 ?? (enginePlugins2 ? "dsh" : activeGroup.id) }, bot?.name ?? room2?.name ?? label),
           (0, import_react91.createElement)(
             "div",
             { className: "bt-settings-head-end" },
@@ -103435,9 +103455,18 @@ ${rules.join("\n")}` : rules.join("\n");
         if (res.matchedId !== "history-back" && res.matchedId !== "history-forward") {
           return { id: null, matchedId: res.matchedId, bound: res.bound, binding: res.binding };
         }
+        if (uiSnap.settings && res.matchedId === "history-back") {
+          return { id: "settings-back", matchedId: res.matchedId, bound: true, binding: res.binding };
+        }
         return res;
       },
       onCommand: (id) => {
+        if (id === "settings-back") {
+          const next = settingsBackTarget(ui.getSnapshot().settings);
+          if (next.close) actions.closeSettings();
+          else actions.openSettings(next.page, next.id);
+          return;
+        }
         const direction = id === "history-back" ? "back" : id === "history-forward" ? "forward" : null;
         if (!direction) return;
         syncHistory();
