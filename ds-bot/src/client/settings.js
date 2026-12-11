@@ -161,7 +161,7 @@ function hideTeamWorkspaceRow(prefs, actions, run, readOnly) {
   if (typeof actions.setPrefs !== 'function') return null
   return h(SetRow, {
     label: t('Hide team workspace'),
-    hint: t('Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.'),
+    hint: t('Hides the team workspace and its chats from Classic Agent mode and from the mobile Telegram chat list. Bot mode still shows them.'),
   }, h(Switch, {
     label: t('Hide team workspace'),
     on: prefs.hideTeamWorkspace === true,

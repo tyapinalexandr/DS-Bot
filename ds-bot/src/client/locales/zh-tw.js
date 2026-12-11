@@ -110,7 +110,7 @@ const DICT_OVERRIDES = {
   "{percent} remaining": "剩餘 {percent}",
   "Resets: {time}": "重設時間：{time}",
   'Hide team workspace': '隱藏團隊工作區',
-  'Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.': '在經典 Agent 模式中隱藏團隊工作區及其聊天。Bot 模式仍會顯示。',
+  'Hides the team workspace and its chats from Classic Agent mode and from the mobile Telegram chat list. Bot mode still shows them.': '在經典 Agent 模式和行動端 Telegram 的聊天列表中隱藏團隊工作區及其聊天。Bot 模式仍會顯示。',
 }
 
 export function toTraditional(text) {

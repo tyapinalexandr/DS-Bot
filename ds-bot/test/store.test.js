@@ -64,7 +64,7 @@ function runtime(t, saved) {
   return { rt, home, statePath, warnings, dispose, services }
 }
 
-test('dsBotRoster exposes only the current own-chat Session lookup by stable Bot ID', async t => {
+test('dsBotRoster exposes the current own-chat Session lookup by stable Bot ID', async t => {
   const { rt, services } = runtime(t, {
     version: 1,
     bots: { coder: { id: 'coder', name: 'Coder' } },
@@ -73,7 +73,7 @@ test('dsBotRoster exposes only the current own-chat Session lookup by stable Bot
   await rt.load()
   const roster = services.get('dsBotRoster')
   assert.ok(roster, 'the in-process dsBotRoster service is registered')
-  assert.deepEqual(Object.keys(roster), ['botOf'])
+  assert.deepEqual(Object.keys(roster), ['botOf', 'hiddenTeamWorkspace'])
   assert.equal(roster.botOf('coder'), 'coder')
 
   rt.state.bots.coder.sessionId = 'coder-part-2'
@@ -84,6 +84,28 @@ test('dsBotRoster exposes only the current own-chat Session lookup by stable Bot
 
   delete rt.state.bots.coder
   assert.equal(roster.botOf('coder'), undefined)
+})
+
+test('the hidden team workspace is the one Classic Agent mode is asked to hide', async t => {
+  const { rt, services } = runtime(t, { version: 1, bots: {}, rooms: {} })
+  await rt.load()
+  const roster = services.get('dsBotRoster')
+  assert.equal(roster.hiddenTeamWorkspace(), undefined)
+  rt.state.workspaceId = 'team'
+  rt.state.prefs = { ...rt.state.prefs, hideTeamWorkspace: true }
+  rt.ctx.workspaceRegistry = {
+    get(id) {
+      return id === 'team' ? { sessionIds: ['chat-a', '', 'chat-a', 3, 'chat-b'] } : undefined
+    },
+  }
+  assert.deepEqual(roster.hiddenTeamWorkspace(), { workspaceId: 'team', sessionIds: ['chat-a', 'chat-b'] })
+  rt.ctx.workspaceRegistry = undefined
+  assert.deepEqual(roster.hiddenTeamWorkspace(), { workspaceId: 'team', sessionIds: [] })
+  delete rt.state.prefs.hideTeamWorkspace
+  assert.equal(roster.hiddenTeamWorkspace(), undefined)
+  rt.state.prefs.hideTeamWorkspace = true
+  rt.state.workspaceId = ''
+  assert.equal(roster.hiddenTeamWorkspace(), undefined)
 })
 
 test('legacy review switches migrate into the permission mode and keep the team model', async t => {

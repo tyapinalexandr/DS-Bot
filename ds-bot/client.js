@@ -428,7 +428,7 @@ var init_zh = __esm({
       "No such connector": "没有这个连接器",
       "Classic Agent mode": "经典 Agent 模式",
       "Hide team workspace": "隐藏团队工作区",
-      "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "在经典 Agent 模式中隐藏团队工作区及其聊天。Bot 模式仍会显示。",
+      "Hides the team workspace and its chats from Classic Agent mode and from the mobile Telegram chat list. Bot mode still shows them.": "在经典 Agent 模式和移动端 Telegram 的聊天列表中隐藏团队工作区及其聊天。Bot 模式仍会显示。",
       "Switch to classic Agent mode": "切换到经典 Agent 模式",
       "Bot mode": "Bot 模式",
       "Switch": "切换",
@@ -3988,7 +3988,7 @@ var init_zh_tw = __esm({
       "{percent} remaining": "剩餘 {percent}",
       "Resets: {time}": "重設時間：{time}",
       "Hide team workspace": "隱藏團隊工作區",
-      "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "在經典 Agent 模式中隱藏團隊工作區及其聊天。Bot 模式仍會顯示。"
+      "Hides the team workspace and its chats from Classic Agent mode and from the mobile Telegram chat list. Bot mode still shows them.": "在經典 Agent 模式和行動端 Telegram 的聊天列表中隱藏團隊工作區及其聊天。Bot 模式仍會顯示。"
     };
   }
 });
@@ -4522,7 +4522,7 @@ var init_ja = __esm({
       "No such connector": "該当するコネクタがありません",
       "Classic Agent mode": "クラシック Agent モード",
       "Hide team workspace": "チームのワークスペースを隠す",
-      "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "クラシック Agent モードではチームのワークスペースとそのチャットを隠します。Bot モードでは表示したままです。",
+      "Hides the team workspace and its chats from Classic Agent mode and from the mobile Telegram chat list. Bot mode still shows them.": "クラシック Agent モードとモバイルの Telegram チャット一覧から、チームのワークスペースとそのチャットを隠します。Bot モードでは表示したままです。",
       "Switch to classic Agent mode": "クラシック Agent モードに切り替え",
       "Bot mode": "Bot モード",
       "Switch": "切り替え",
@@ -8914,7 +8914,7 @@ var init_ko = __esm({
       "No such connector": "해당 커넥터가 없습니다",
       "Classic Agent mode": "클래식 Agent 모드",
       "Hide team workspace": "팀 작업 영역 숨기기",
-      "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "클래식 Agent 모드에서 팀 작업 영역과 그 안의 채팅을 숨깁니다. Bot 모드에서는 그대로 보입니다.",
+      "Hides the team workspace and its chats from Classic Agent mode and from the mobile Telegram chat list. Bot mode still shows them.": "클래식 Agent 모드와 모바일 Telegram 채팅 목록에서 팀 작업 영역과 그 안의 채팅을 숨깁니다. Bot 모드에서는 그대로 보입니다.",
       "Switch to classic Agent mode": "클래식 Agent 모드로 전환",
       "Bot mode": "Bot 모드",
       "Switch": "전환",
@@ -13349,7 +13349,7 @@ var init_es = __esm({
       "No such connector": "No existe ese conector",
       "Classic Agent mode": "Modo Agente clásico",
       "Hide team workspace": "Ocultar el espacio de trabajo del equipo",
-      "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "Oculta el espacio de trabajo del equipo y sus chats en el modo Agente clásico. El modo Bot sigue mostrándolos.",
+      "Hides the team workspace and its chats from Classic Agent mode and from the mobile Telegram chat list. Bot mode still shows them.": "Oculta el espacio de trabajo del equipo y sus chats en el modo Agente clásico y en la lista de chats de Telegram del acceso móvil. El modo Bot sigue mostrándolos.",
       "Switch to classic Agent mode": "Cambiar al modo Agente clásico",
       "Bot mode": "Modo Bot",
       "Switch": "Cambiar",
@@ -17782,7 +17782,7 @@ var init_fr = __esm({
       "No such connector": "Connecteur introuvable",
       "Classic Agent mode": "Mode Agent classique",
       "Hide team workspace": "Masquer l’espace de travail de l’équipe",
-      "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "Masque l’espace de travail de l’équipe et ses discussions dans le mode Agent classique. Le mode Bot continue de les afficher.",
+      "Hides the team workspace and its chats from Classic Agent mode and from the mobile Telegram chat list. Bot mode still shows them.": "Masque l’espace de travail de l’équipe et ses discussions dans le mode Agent classique et dans la liste de chats Telegram de l’accès mobile. Le mode Bot continue de les afficher.",
       "Switch to classic Agent mode": "Passer au mode Agent classique",
       "Bot mode": "Mode Bot",
       "Switch": "Basculer",
@@ -22174,7 +22174,7 @@ var init_de = __esm({
       "No such connector": "Konnektor nicht gefunden",
       "Classic Agent mode": "Klassischer Agent-Modus",
       "Hide team workspace": "Team-Arbeitsbereich ausblenden",
-      "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "Blendet den Team-Arbeitsbereich und seine Chats im klassischen Agent-Modus aus. Der Bot-Modus zeigt sie weiter.",
+      "Hides the team workspace and its chats from Classic Agent mode and from the mobile Telegram chat list. Bot mode still shows them.": "Blendet den Team-Arbeitsbereich und seine Chats im klassischen Agent-Modus und in der Telegram-Chatliste des mobilen Zugangs aus. Der Bot-Modus zeigt sie weiter.",
       "Switch to classic Agent mode": "Zum klassischen Agent-Modus wechseln",
       "Bot mode": "Bot-Modus",
       "Switch": "Wechseln",
@@ -26594,7 +26594,7 @@ var init_ru = __esm({
       "No such connector": "Нет такого коннектора",
       "Classic Agent mode": "Классический режим агента",
       "Hide team workspace": "Скрыть рабочую область команды",
-      "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "Скрывает рабочую область команды и чаты в ней из классического режима агента. В режиме Bot они остаются.",
+      "Hides the team workspace and its chats from Classic Agent mode and from the mobile Telegram chat list. Bot mode still shows them.": "Скрывает рабочую область команды и чаты в ней из классического режима агента и из списка чатов Telegram в мобильном доступе. В режиме Bot они остаются.",
       "Switch to classic Agent mode": "Перейти в классический режим агента",
       "Bot mode": "Режим Bot",
       "Switch": "Переключить",
@@ -84269,7 +84269,7 @@ var SEARCH_ENTRIES = [
   { id: "notifications", label: "Notifications", group: "General", page: "general", icon: "general", expandAdvanced: true, keywords: "notify alert desktop badge mute system notifications 通知 提醒 桌面通知 角标 静音" },
   { id: "permission", label: "Default permissions", group: "General", page: "general", icon: "general", keywords: "permission permissions default preset sandbox approval full access workspace read only 权限 默认权限 预设 沙箱 审批" },
   { id: "mode", label: "Classic Agent mode", group: "General", page: "general", icon: "general", requiresSurface: true, keywords: "bot mode agent mode surface 经典模式 切换" },
-  { id: "hide-team-workspace", label: "Hide team workspace", group: "General", page: "general", icon: "general", requiresSurface: true, keywords: "classic agent mode workspace chats hide sidebar 经典 工作区 隐藏 聊天" },
+  { id: "hide-team-workspace", label: "Hide team workspace", group: "General", page: "general", icon: "general", requiresSurface: true, keywords: "classic agent mode workspace chats hide sidebar telegram 经典 工作区 隐藏 聊天" },
   { id: "shortcuts", label: "Keyboard shortcuts", group: "General", page: "shortcuts", icon: "shortcuts", keywords: "shortcut hotkey keybind keyboard browser inbox switch bot mode 快捷键 热键 按键 绑定 浏览器 经典模式 收件箱 切换" },
   { id: "appearance", label: "Appearance", group: "Appearance", page: "appearance", icon: "appearance", keywords: "theme accent color dark light font size background material mica vibrancy corners density stylesheet css 主题 强调色 颜色 深色 浅色 字体 字号 背景 材质 窗口材质 圆角 密度 样式表" },
   { id: "layout", label: "Message layout", group: "Appearance", page: "appearance", icon: "appearance", keywords: "bubble flat text bubble width text width show thinking 气泡 平铺 宽度 气泡宽度 正文宽度 显示思考过程 思考" },
@@ -86231,7 +86231,7 @@ function hideTeamWorkspaceRow(prefs, actions, run2, readOnly) {
   if (typeof actions.setPrefs !== "function") return null;
   return (0, import_react91.createElement)(SettingRow, {
     label: t("Hide team workspace"),
-    hint: t("Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.")
+    hint: t("Hides the team workspace and its chats from Classic Agent mode and from the mobile Telegram chat list. Bot mode still shows them.")
   }, (0, import_react91.createElement)(Switch, {
     label: t("Hide team workspace"),
     on: prefs.hideTeamWorkspace === true,

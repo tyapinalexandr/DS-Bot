@@ -24,7 +24,7 @@ export const SEARCH_ENTRIES = [
   { id: 'notifications', label: 'Notifications', group: 'General', page: 'general', icon: 'general', expandAdvanced: true, keywords: 'notify alert desktop badge mute system notifications 通知 提醒 桌面通知 角标 静音' },
   { id: 'permission', label: 'Default permissions', group: 'General', page: 'general', icon: 'general', keywords: 'permission permissions default preset sandbox approval full access workspace read only 权限 默认权限 预设 沙箱 审批' },
   { id: 'mode', label: 'Classic Agent mode', group: 'General', page: 'general', icon: 'general', requiresSurface: true, keywords: 'bot mode agent mode surface 经典模式 切换' },
-  { id: 'hide-team-workspace', label: 'Hide team workspace', group: 'General', page: 'general', icon: 'general', requiresSurface: true, keywords: 'classic agent mode workspace chats hide sidebar 经典 工作区 隐藏 聊天' },
+  { id: 'hide-team-workspace', label: 'Hide team workspace', group: 'General', page: 'general', icon: 'general', requiresSurface: true, keywords: 'classic agent mode workspace chats hide sidebar telegram 经典 工作区 隐藏 聊天' },
   { id: 'shortcuts', label: 'Keyboard shortcuts', group: 'General', page: 'shortcuts', icon: 'shortcuts', keywords: 'shortcut hotkey keybind keyboard browser inbox switch bot mode 快捷键 热键 按键 绑定 浏览器 经典模式 收件箱 切换' },
   { id: 'appearance', label: 'Appearance', group: 'Appearance', page: 'appearance', icon: 'appearance', keywords: 'theme accent color dark light font size background material mica vibrancy corners density stylesheet css 主题 强调色 颜色 深色 浅色 字体 字号 背景 材质 窗口材质 圆角 密度 样式表' },
   { id: 'layout', label: 'Message layout', group: 'Appearance', page: 'appearance', icon: 'appearance', keywords: 'bubble flat text bubble width text width show thinking 气泡 平铺 宽度 气泡宽度 正文宽度 显示思考过程 思考' },

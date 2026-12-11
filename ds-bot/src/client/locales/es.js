@@ -522,7 +522,7 @@ export const ES = {
   'No such connector': 'No existe ese conector',
   'Classic Agent mode': 'Modo Agente clásico',
   'Hide team workspace': 'Ocultar el espacio de trabajo del equipo',
-  'Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.': 'Oculta el espacio de trabajo del equipo y sus chats en el modo Agente clásico. El modo Bot sigue mostrándolos.',
+  'Hides the team workspace and its chats from Classic Agent mode and from the mobile Telegram chat list. Bot mode still shows them.': 'Oculta el espacio de trabajo del equipo y sus chats en el modo Agente clásico y en la lista de chats de Telegram del acceso móvil. El modo Bot sigue mostrándolos.',
   'Switch to classic Agent mode': 'Cambiar al modo Agente clásico',
   'Bot mode': 'Modo Bot',
   'Switch': 'Cambiar',

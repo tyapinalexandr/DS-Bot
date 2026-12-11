@@ -519,7 +519,7 @@ export const JA = {
   "No such connector": "該当するコネクタがありません",
   "Classic Agent mode": "クラシック Agent モード",
   "Hide team workspace": "チームのワークスペースを隠す",
-  "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "クラシック Agent モードではチームのワークスペースとそのチャットを隠します。Bot モードでは表示したままです。",
+  "Hides the team workspace and its chats from Classic Agent mode and from the mobile Telegram chat list. Bot mode still shows them.": "クラシック Agent モードとモバイルの Telegram チャット一覧から、チームのワークスペースとそのチャットを隠します。Bot モードでは表示したままです。",
   "Switch to classic Agent mode": "クラシック Agent モードに切り替え",
   "Bot mode": "Bot モード",
   "Switch": "切り替え",

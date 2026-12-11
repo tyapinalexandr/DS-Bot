@@ -522,7 +522,7 @@ export const KO = {
   'No such connector': '해당 커넥터가 없습니다',
   'Classic Agent mode': '클래식 Agent 모드',
   'Hide team workspace': '팀 작업 영역 숨기기',
-  'Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.': '클래식 Agent 모드에서 팀 작업 영역과 그 안의 채팅을 숨깁니다. Bot 모드에서는 그대로 보입니다.',
+  'Hides the team workspace and its chats from Classic Agent mode and from the mobile Telegram chat list. Bot mode still shows them.': '클래식 Agent 모드와 모바일 Telegram 채팅 목록에서 팀 작업 영역과 그 안의 채팅을 숨깁니다. Bot 모드에서는 그대로 보입니다.',
   'Switch to classic Agent mode': '클래식 Agent 모드로 전환',
   'Bot mode': 'Bot 모드',
   'Switch': '전환',

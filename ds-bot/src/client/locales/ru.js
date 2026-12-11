@@ -506,7 +506,7 @@ export const RU = {
   "No such connector": "Нет такого коннектора",
   "Classic Agent mode": "Классический режим агента",
   "Hide team workspace": "Скрыть рабочую область команды",
-  "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "Скрывает рабочую область команды и чаты в ней из классического режима агента. В режиме Bot они остаются.",
+  "Hides the team workspace and its chats from Classic Agent mode and from the mobile Telegram chat list. Bot mode still shows them.": "Скрывает рабочую область команды и чаты в ней из классического режима агента и из списка чатов Telegram в мобильном доступе. В режиме Bot они остаются.",
   "Switch to classic Agent mode": "Перейти в классический режим агента",
   "Bot mode": "Режим Bot",
   "Switch": "Переключить",

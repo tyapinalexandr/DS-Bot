@@ -519,7 +519,7 @@ export const FR = {
   "No such connector": "Connecteur introuvable",
   "Classic Agent mode": "Mode Agent classique",
   "Hide team workspace": "Masquer l’espace de travail de l’équipe",
-  "Hides the team workspace and its chats from Classic Agent mode. Bot mode still shows them.": "Masque l’espace de travail de l’équipe et ses discussions dans le mode Agent classique. Le mode Bot continue de les afficher.",
+  "Hides the team workspace and its chats from Classic Agent mode and from the mobile Telegram chat list. Bot mode still shows them.": "Masque l’espace de travail de l’équipe et ses discussions dans le mode Agent classique et dans la liste de chats Telegram de l’accès mobile. Le mode Bot continue de les afficher.",
   "Switch to classic Agent mode": "Passer au mode Agent classique",
   "Bot mode": "Mode Bot",
   "Switch": "Basculer",

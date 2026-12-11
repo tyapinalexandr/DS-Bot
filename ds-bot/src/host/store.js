@@ -1740,9 +1740,31 @@ export function install(rt) {
     groupSessionsOf, hasGroupVaultHistory, roomsOf, dropGroupSession, retireGroupSession, findBot, findRooms, isAdminOf,
   })
 
+  // Classic Agent mode can hide the team workspace. A flat session list, such as
+  // the mobile Telegram bot, asks the same question so those chats stay out of it
+  // while Bot mode keeps showing them. Undefined when the switch is off or the
+  // team has no workspace yet.
+  const hiddenTeamWorkspace = () => {
+    if (state.prefs?.hideTeamWorkspace !== true) return undefined
+    const workspaceId = state.workspaceId
+    if (typeof workspaceId !== 'string' || workspaceId === '') return undefined
+    const listed = ctx.workspaceRegistry?.get?.(workspaceId)?.sessionIds
+    const sessionIds = []
+    if (Array.isArray(listed)) {
+      const seen = new Set()
+      for (const id of listed) {
+        if (typeof id !== 'string' || id === '' || seen.has(id)) continue
+        seen.add(id)
+        sessionIds.push(id)
+      }
+    }
+    return { workspaceId, sessionIds }
+  }
+
   if (typeof ctx.provide === 'function') {
     ctx.provide('dsBotRoster', Object.freeze({
       botOf: id => (typeof id === 'string' && botOf(id) !== undefined ? chatOf(id) : undefined),
+      hiddenTeamWorkspace,
     }))
   }
 }
