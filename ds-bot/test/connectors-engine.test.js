@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createServer } from 'node:http'
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -2499,6 +2499,72 @@ test('OAuth loopback keeps an error listener after binding, including repeated e
   })
 })
 
+test('a private Google Desktop client file enables Gmail OAuth without environment variables', { skip: process.platform === 'win32' }, async (t) => {
+  t.mock.property(process, 'env', { ...process.env, DS_BOT_GOOGLE_OAUTH_CLIENT_ID: '', DS_BOT_GOOGLE_OAUTH_CLIENT_SECRET: '' })
+  const home = teamHome()
+  const ctx = fakeContext()
+  const clientFile = join(home, 'gmail-oauth-client.json')
+  const client = { client_id: 'desktop-test.apps.googleusercontent.com', client_secret: 'desktop-test-secret' }
+  let gmailStatus = 403
+  const rt = createRuntime(ctx, { home, github: false, mail: { fetch: async (url, init) => {
+    const u = String(url)
+    if (u.includes('oauth-authorization-server')) return json(AS)
+    if (u === 'https://as.test/token') {
+      const body = new URLSearchParams(init.body)
+      const auth = new Headers(init.headers).get('authorization')
+      if (auth?.startsWith('Basic ')) {
+        assert.equal(Buffer.from(auth.slice(6), 'base64').toString(), `${client.client_id}:${client.client_secret}`)
+      } else {
+        assert.equal(body.get('client_id'), client.client_id)
+        assert.equal(body.get('client_secret'), client.client_secret)
+      }
+      assert.ok(body.get('code_verifier'))
+      return json({ access_token: 'fixture-token', refresh_token: 'fixture-refresh', token_type: 'Bearer' })
+    }
+    if (u === 'https://gmail.googleapis.com/gmail/v1/users/me/profile') {
+      assert.equal(new Headers(init.headers).get('authorization'), 'Bearer fixture-token')
+      return json({ emailAddress: 'desktop@example.com' }, gmailStatus)
+    }
+    if (u.includes('userinfo')) return json({ email: 'desktop@example.com' })
+    return notFound()
+  } } })
+  t.after(async () => { await ctx.dispose(); rmSync(home, { recursive: true, force: true }) })
+  await rt.load()
+  assert.equal(rt.mailView().google, false)
+  const alternateFile = join(home, 'elsewhere.json')
+  writeFileSync(alternateFile, JSON.stringify({ installed: client }), { mode: 0o600 })
+  symlinkSync(alternateFile, clientFile)
+  assert.equal(rt.mailView().google, false)
+  rmSync(clientFile)
+  writeFileSync(clientFile, JSON.stringify({ web: client }), { mode: 0o600 })
+  assert.equal(rt.mailView().google, false)
+  writeFileSync(clientFile, JSON.stringify({ installed: client }))
+  chmodSync(clientFile, 0o644)
+  assert.equal(rt.mailView().google, false)
+  chmodSync(clientFile, 0o600)
+  assert.equal(rt.mailView().google, true)
+  const view = await rt.connectorEndpoint('mail-account-add', { google: true })
+  const auth = new URL(view.pending[0].url)
+  assert.equal(auth.searchParams.get('client_id'), client.client_id)
+  assert.equal(auth.searchParams.get('code_challenge_method'), 'S256')
+  assert.doesNotMatch(JSON.stringify(view), /desktop-test-secret/)
+  const callback = new URL(auth.searchParams.get('redirect_uri'))
+  assert.equal(callback.hostname, '127.0.0.1')
+  callback.searchParams.set('state', auth.searchParams.get('state'))
+  callback.searchParams.set('code', 'fixture-code')
+  await assert.rejects(() => rt.connectorEndpoint('mail-sign-in-code', { input: callback.href }), /Gmail API.*403/)
+  assert.deepEqual(rt.mailView().accounts, [])
+  assert.equal(rt.secretValue(mailSecretName('desktop@example.com', 'TOKEN')), undefined)
+  gmailStatus = 200
+  const retry = await rt.connectorEndpoint('mail-account-add', { google: true })
+  const retryAuth = new URL(retry.pending[0].url)
+  const retryCallback = new URL(retryAuth.searchParams.get('redirect_uri'))
+  retryCallback.searchParams.set('state', retryAuth.searchParams.get('state'))
+  retryCallback.searchParams.set('code', 'fixture-code')
+  const connected = await rt.connectorEndpoint('mail-sign-in-code', { input: retryCallback.href })
+  assert.deepEqual(connected.accounts.map(({ address, auth }) => [address, auth]), [['desktop@example.com', 'google']])
+})
+
 test('Google sign-in without an address still reaches the browser flow', async (t) => {
   const oldId = process.env.DS_BOT_GOOGLE_OAUTH_CLIENT_ID
   const oldSecret = process.env.DS_BOT_GOOGLE_OAUTH_CLIENT_SECRET
@@ -2566,7 +2632,7 @@ test('Google sign-in retries get a fresh URL and a success clears the pending ro
     const u = String(url)
     if (u.includes('oauth-authorization-server')) return json(AS)
     if (u === 'https://as.test/token') return json({ access_token: 'tok-aaaa', refresh_token: 'ref-bbbb', expires_in: 3600, token_type: 'Bearer' })
-    if (u.includes('userinfo')) return json({ email: address })
+    if (u === 'https://gmail.googleapis.com/gmail/v1/users/me/profile') return json({ emailAddress: address })
     return notFound()
   } } })
   t.after(async () => { await ctx.dispose(); rmSync(home, { recursive: true, force: true }) })
@@ -2578,8 +2644,8 @@ test('Google sign-in retries get a fresh URL and a success clears the pending ro
   const callback = new URL(url.searchParams.get('redirect_uri'))
   callback.search = `?code=C&state=WRONG`
   const bad = await fetch(callback)
-  assert.equal(bad.status, 200)
-  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(bad.status, 400)
+  assert.doesNotMatch(await bad.text(), /Signed in/)
   assert.ok((await rt.diagnostics.entries()).some(row => /not for this attempt/.test(row.text)))
   const storedRefresh = Promise.withResolvers()
   const secretEndpoint = rt.secretEndpoint
@@ -2869,7 +2935,7 @@ test('re-logging a Gmail account in during an in-flight refresh keeps the fresh 
         if (grant === 'authorization_code') return json({ access_token: 'tok-new', refresh_token: 'ref-new', token_type: 'Bearer' })
         return json({ access_token: 'google-access-stale', refresh_token: 'google-refresh-stale', token_type: 'Bearer' })
       }
-      if (href.includes('userinfo')) return json({ email: address })
+      if (href === 'https://gmail.googleapis.com/gmail/v1/users/me/profile') return json({ emailAddress: address })
       return notFound()
     } } },
   }
@@ -2954,7 +3020,7 @@ test('a Gmail refresh started after delete plus re-login never joins the doomed 
         if (refreshCalls === 1) await firstGate.promise
         return json({ access_token: 'google-access-refreshed', refresh_token: 'ref-rotated', token_type: 'Bearer' })
       }
-      if (href.includes('userinfo')) return json({ email: address })
+      if (href === 'https://gmail.googleapis.com/gmail/v1/users/me/profile') return json({ emailAddress: address })
       return notFound()
     } } },
   }
@@ -3125,7 +3191,7 @@ test('removing one of two mixed-case rows for the same mailbox keeps the shared 
   assert.equal(rt.secretValue(mailSecretName(lower, 'PASSWORD')), undefined, 'removing the last row drops the secret')
 })
 
-test('Google sign-in requests offline consent, trusts userinfo email, merges re-sign-in, and honors readOnly', async (t) => {
+test('Google sign-in requests offline consent, trusts the Gmail profile, merges re-sign-in, and honors readOnly', async (t) => {
   const oldId = process.env.DS_BOT_GOOGLE_OAUTH_CLIENT_ID
   const oldSecret = process.env.DS_BOT_GOOGLE_OAUTH_CLIENT_SECRET
   process.env.DS_BOT_GOOGLE_OAUTH_CLIENT_ID = 'google-test'
@@ -3153,7 +3219,7 @@ test('Google sign-in requests offline consent, trusts userinfo email, merges re-
     const u = String(url)
     if (u.includes('oauth-authorization-server')) return json(AS)
     if (u === 'https://as.test/token') return json(tokenReply)
-    if (u.includes('userinfo')) return json({ email: realEmail.toUpperCase() })
+    if (u === 'https://gmail.googleapis.com/gmail/v1/users/me/profile') return json({ emailAddress: realEmail.toUpperCase() })
     return notFound()
   } } })
   t.after(async () => { await ctx.dispose(); rmSync(home, { recursive: true, force: true }) })
@@ -3169,7 +3235,7 @@ test('Google sign-in requests offline consent, trusts userinfo email, merges re-
   const after = await rt.connectorEndpoint('mail-sign-in-code', { address: typedEmail, input: `${authUrl.searchParams.get('redirect_uri')}?code=C1&state=${state}` })
   assert.equal(after.accounts.length, 1, 're-sign-in must merge into existing account rather than duplicate')
   assert.equal(after.accounts[0].id, 'gexisting')
-  assert.equal(after.accounts[0].address, realEmail, 'userinfo email must override mismatched form input')
+  assert.equal(after.accounts[0].address, realEmail, 'Gmail mailbox must override mismatched form input')
   assert.equal(after.accounts[0].state, 'ready')
   assert.equal(after.accounts[0].error, undefined)
 
@@ -3244,7 +3310,7 @@ test('Google upgrade invalidates concurrent IMAP sessions and keeps PASSWORD sec
           const u = String(url)
           if (u.includes('oauth-authorization-server')) return json(AS)
           if (u === 'https://as.test/token') return json({ access_token: 'tok-g', refresh_token: 'ref-g', token_type: 'Bearer' })
-          if (u.includes('userinfo')) return json({ email: collidingA })
+          if (u === 'https://gmail.googleapis.com/gmail/v1/users/me/profile') return json({ emailAddress: collidingA })
           return notFound()
         },
       },

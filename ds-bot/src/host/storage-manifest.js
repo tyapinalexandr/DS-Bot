@@ -15,10 +15,12 @@ export const WRITE_DISCIPLINES = Object.freeze([
   'mutable-aggregate',
   'lockfile',
   'dir-entries',
+  'user-managed',
 ])
 export const PRIVACY_CLASSES = Object.freeze(['unambiguous', 'home-generic', 'dsh-generic', 'none'])
 export const PRIVACY_TIERS = Object.freeze(['host', 'api', 'secret', 'private-shared', 'bot-region', 'none'])
 export const SQLITE_SIDECAR_SUFFIXES = Object.freeze(['-wal', '-shm', '-journal'])
+export const GMAIL_OAUTH_CLIENT_FILE = 'gmail-oauth-client.json'
 
 const entry = (spec) => Object.freeze({
   sqliteSidecars: false,
@@ -132,6 +134,21 @@ export const STORAGE_MANIFEST = Object.freeze([
   }),
 
   // --- Secrets vault & short-lived secret handles/files ---
+  entry({
+    name: GMAIL_OAUTH_CLIENT_FILE,
+    scope: 'bot-home',
+    kind: 'file',
+    owner: 'src/host/connectors/mail/google-client.js',
+    writeDiscipline: 'user-managed',
+    writeLeaseRequired: false,
+    recovery: 'Reinstall the Desktop OAuth client download with private permissions; the plugin only reads it.',
+    rebuildable: false,
+    hideFromBots: true,
+    moveWithData: false,
+    privacyClass: 'unambiguous',
+    privacyTier: 'host',
+    privacyShared: true,
+  }),
   entry({
     name: 'secrets.json',
     scope: 'bot-home',

@@ -605,6 +605,9 @@ test('connectors/mail Google OAuth callback delivers complete 200 HTML without T
               status: 200, headers: { 'content-type': 'application/json' },
             })
           }
+          if (href === 'https://gmail.googleapis.com/gmail/v1/users/me/profile') {
+            return Response.json({ emailAddress: 'alice@example.com' })
+          }
           return new Response('not found', { status: 404 })
         },
       },
@@ -636,8 +639,7 @@ test('connectors/mail Google OAuth callback delivers complete 200 HTML without T
   const html = await cbResp.text()
   assert.match(html, /Signed in — you can close this tab/)
 
-  // Wait for async token exchange to persist account & secrets.
-  for (let i = 0; i < 40 && savedCount === 0; i += 1) await delay(20)
+  // Success is sent only after the account and credentials are saved.
   assert.equal(savedCount, 1)
   assert.equal(mail.hasAccounts(), true)
   assert.equal(mail.mailView().pending, undefined)

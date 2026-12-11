@@ -212,6 +212,7 @@ test('privacy.js derives host protection lists from storage-manifest.js and prot
   const { ctx, home, call } = startHost(t, { team: makeTeam({ prefs: { workspace } }) })
   await call('state')
   writeFileSync(join(home, 'phone.json'), '{"secret":"relay-token"}')
+  writeFileSync(join(home, 'gmail-oauth-client.json'), '{"installed":{"client_secret":"fixture"}}')
   writeFileSync(join(home, 'plugin-kill-list.json'), '{"issuedAt":"2026-12-04T00:00:00Z","entries":[]}')
 
   const middleware = ctx.listeners.get('tools/execute')
@@ -236,6 +237,9 @@ test('privacy.js derives host protection lists from storage-manifest.js and prot
   const blockedPhone = await runRead(join(home, 'phone.json'))
   assert.equal(blockedPhone.ran, false, '<home>/phone.json must be blocked')
   assert.match(blockedPhone.error, /cannot read or modify DS Bot host state/i)
+  const blockedGmailClient = await runRead(join(home, 'gmail-oauth-client.json'))
+  assert.equal(blockedGmailClient.ran, false, 'a Bot must never read the Gmail OAuth client JSON')
+  assert.match(blockedGmailClient.error, /cannot read or modify DS Bot host state/i)
   const blockedKillList = await runRead(join(home, 'plugin-kill-list.json'))
   assert.equal(blockedKillList.ran, false, '<home>/plugin-kill-list.json must be blocked')
   assert.match(blockedKillList.error, /cannot read or modify DS Bot host state/i)

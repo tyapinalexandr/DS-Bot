@@ -9,6 +9,7 @@ import { open as openFile } from 'node:fs/promises'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { PRESETS, presetOf, mailSecretName } from './presets.js'
 import { connectImap, connectGmail } from './transport.js'
+import { googleDesktopClient } from './google-client.js'
 import { output } from '../../tools.js'
 import { matchSecretRefs } from '../../secret-refs.js'
 import { refreshTokens, invalidGrant, discover, rediscover, beginBrowser, exchange } from '../oauth.js'
@@ -205,11 +206,8 @@ export function install(rt, host) {
     return list.find(account => account.address.toLowerCase() === String(ref).toLowerCase() || account.id === ref)
   }
 
-  const googleClient = () => ({
-    id: process.env.DS_BOT_GOOGLE_OAUTH_CLIENT_ID,
-    secret: process.env.DS_BOT_GOOGLE_OAUTH_CLIENT_SECRET,
-  })
-  const googleReady = () => Boolean(googleClient().id && googleClient().secret)
+  const googleClient = () => googleDesktopClient(rt.home)
+  const googleReady = () => Boolean(googleClient().id)
 
   async function openImap(account, password, expectedGen, signal) {
     if (disposed) throw new Error('Mail connector is closed')
@@ -1622,20 +1620,29 @@ export function install(rt, host) {
     try {
       const { createServer } = await import('node:http')
       if (disposed) throw new Error('Mail connector is closed')
+      const callbackReply = (res, status, message) => {
+        res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', connection: 'close' })
+        res.end(`<p style="font-family:sans-serif">${message}</p>`)
+      }
+      const failed = 'Google sign-in did not finish — go back to DS Bot and try again.'
       listener = createServer((req, res) => {
         req.on('error', () => res.destroy())
         res.on('error', () => req.destroy())
         let url
         try { url = new URL(req.url ?? '/', 'http://127.0.0.1') } catch { res.writeHead(400); res.end(); return }
         if (url.pathname !== '/callback') { res.writeHead(404); res.end(); return }
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', connection: 'close' })
         if (!url.searchParams.get('code')) {
-          res.end('<p style="font-family:sans-serif">Google sign-in did not finish — go back to DS Bot and try again.</p>')
-          rt.warn('ds-bot: mail Google sign-in failed: %s', url.searchParams.get('error') ?? 'no code')
+          callbackReply(res, 400, failed)
+          rt.warn('ds-bot: mail Google sign-in failed: no authorization code')
           return
         }
-        res.end('<p style="font-family:sans-serif">Signed in — you can close this tab.</p>')
-        void googleCode({ address, input: url.toString() }, { response: res }).catch(error => rt.warn('ds-bot: mail Google sign-in failed: %s', host.reason(error)))
+        void googleCode({ address, input: url.toString() }, { response: res }).then(
+          () => callbackReply(res, 200, 'Signed in — you can close this tab.'),
+          error => {
+            rt.warn('ds-bot: mail Google sign-in failed: %s', host.reason(error))
+            callbackReply(res, 400, failed)
+          },
+        )
       })
       activeGoogleListeners.add(listener)
       listener.once('close', () => activeGoogleListeners.delete(listener))
@@ -1683,18 +1690,16 @@ export function install(rt, host) {
     const code = url ? url.searchParams.get('code') : input
     if (!code) throw new Error('The address has no code')
     const given = url?.searchParams.get('state')
-    if (given !== null && pending.state !== undefined && given !== pending.state) throw new Error('The sign-in answer is not for this attempt')
+    if (pending.state !== undefined && given !== pending.state) throw new Error('The sign-in answer is not for this attempt')
     googlePendings.delete(pending.key ?? pending.address)
     if (pending.timer !== undefined) clearTimeout(pending.timer)
     closeGoogleListener(pending.listener, { response })
     const client = googleClient()
     const tokens = await exchange(pending.discovery, { client_id: client.id, client_secret: client.secret }, { code, codeVerifier: pending.codeVerifier, redirectUri: pending.redirectUri, iss: url?.searchParams.get('iss') ?? undefined }, { fetch: rt.config.mail?.fetch })
     if (disposed) throw new Error('Mail connector is closed')
-    // Prefer the email Google actually authorized; fall back to the form address only if userinfo is unavailable.
-    const email = await googleEmail(tokens.access_token).catch((error) => {
-      if (pending.address) return pending.address
-      throw error
-    })
+    // Account consent alone does not establish that the project and token can
+    // use Gmail. Read the actual mailbox profile before storing any tokens.
+    const email = await googleMailbox(tokens.access_token)
     if (disposed) throw new Error('Mail connector is closed')
     await updateCredentials(credentialKeyOf(email), async () => {
       // Read the existing row and pick the id inside the serialization: a concurrent
@@ -1719,18 +1724,19 @@ export function install(rt, host) {
     syncTools()
     return mailView()
   }
-  async function googleEmail(token) {
-    const response = await (rt.config.mail?.fetch ?? fetch)('https://openidconnect.googleapis.com/v1/userinfo', {
+  async function googleMailbox(token) {
+    const response = await (rt.config.mail?.fetch ?? fetch)('https://gmail.googleapis.com/gmail/v1/users/me/profile', {
       headers: { Authorization: `Bearer ${token}` },
+      redirect: 'error',
       signal: AbortSignal.timeout(20_000),
     })
     if (!response.ok) {
       await response.body?.cancel?.().catch(() => {})
-      throw new Error(`Google userinfo answered ${response.status}`)
+      throw new Error(`Gmail API answered ${response.status}. Check that the Gmail API is enabled and allowed for this Google account.`)
     }
     const body = await response.json().catch(() => ({}))
-    if (typeof body.email !== 'string' || body.email.trim() === '') throw new Error('Google did not say which account this is')
-    return body.email.trim().toLowerCase()
+    if (typeof body.emailAddress !== 'string' || body.emailAddress.trim() === '') throw new Error('Gmail did not say which mailbox this is')
+    return body.emailAddress.trim().toLowerCase()
   }
 
   const mailView = () => ({
