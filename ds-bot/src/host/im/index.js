@@ -3879,6 +3879,12 @@ export function install(rt) {
   const imVia = new Map()
   // Live-only launch facts: replayed/persisted work must not inherit a new turn's chat.
   const turnWork = new Map()
+  // A turn the user did not start (a reminder, a goal step, a request addressed
+  // to them) may still be delivered to the Bot's paired Telegram chat. A turn
+  // that already belongs to an IM chat, or that the desktop started, stays put:
+  // mixing those into Telegram is how a private reply would leak.
+  const proactivePush = new Set()
+  const proactiveBlocked = new Set()
   // Live-only IM launch chat of a background job (`job:<jobId>`) or a one-shot
   // subagent (`child:<childId>`), carried past the end of the turn that started it
   // so a settlement notice arriving in a later turn can still find its originating
@@ -4074,8 +4080,57 @@ export function install(rt) {
   }
 
   // ----------------------------------------------------------------- outbound
+  const proactiveText = (data) => (Array.isArray(data?.content)
+    ? data.content.filter(block => block?.type === 'text' && typeof block.text === 'string').map(block => block.text).join('\n')
+    : '')
+  // DSH files an administrative notice and a real reminder under the same source
+  // kind. Only the reminder is something the user asked to be told.
+  const isScheduleChange = (source, data) => source?.kind === 'schedule'
+    && /^\[SCHEDULE CHANGE\](?:\r?\n|$)/.test(proactiveText(data).trimStart())
+  const isProactiveTrigger = (source, data) => {
+    if (source?.kind === 'schedule') return !isScheduleChange(source, data)
+    if (source?.kind !== SOURCE_KIND) return false
+    if (source.role === 'goal') return true
+    return source.role === 'request' && source.audience === 'user'
+  }
+  // Arms delivery for a turn that began as a message to the user. An IM origin,
+  // a mixed turn, or any earlier desktop message disarms it for the rest of the turn.
+  const noteProactiveTrigger = (sessionId, source, data) => {
+    if (origins.has(sessionId) || mixed.has(sessionId) || proactiveBlocked.has(sessionId)) {
+      proactivePush.delete(sessionId)
+      proactiveBlocked.add(sessionId)
+      return
+    }
+    if (isProactiveTrigger(source, data)) proactivePush.add(sessionId)
+    else {
+      proactivePush.delete(sessionId)
+      proactiveBlocked.add(sessionId)
+    }
+  }
+  const telegramChats = (match) => {
+    const found = []
+    for (const conn of Object.values(connections())) {
+      if (conn.platform !== 'telegram' || conn.enabled === false || !runners.has(conn.id)) continue
+      if ((conn.paired ?? []).length === 0) continue
+      for (const [chatKey, chat] of Object.entries(conn.chats ?? {})) {
+        if (match(conn, chatKey, chat) !== true) continue
+        const senderId = (conn.paired ?? []).some(peer => peer.id === chatKey) ? chatKey : conn.paired[0]?.id
+        found.push({ conn, chatKey, chat, senderId, binding: bindingOf(conn, chatKey) })
+      }
+    }
+    return found
+  }
+  const telegramDirects = (botId) => telegramChats((conn, chatKey, chat) => chat?.kind === 'direct' && bindingOf(conn, chatKey) === `bot:${botId}`)
+  const telegramRooms = (roomId) => telegramChats((conn, chatKey, chat) => bindingOf(conn, chatKey) === `room:${roomId}`)
+  const sendProactive = (destinations, body, meta) => {
+    if (isSilentTurnText(body)) return
+    for (const dest of destinations) sendReply(dest, body, meta)
+  }
+
   ctx.on('session/event', (session, event) => {
     if (event.type === 'turn/start') {
+      proactivePush.delete(session.id)
+      proactiveBlocked.delete(session.id)
       turnWork.set(session.id, { turn: event.data?.turn, jobs: new Map(), children: new Map() })
       nonImTurn.delete(session.id)
       const room = rt.roomOf(session.id)
@@ -4215,6 +4270,7 @@ export function install(rt) {
             }
           }
         }
+        noteProactiveTrigger(session.id, source, event.data)
       }
     }
     if (event.type === 'turn/end') {
@@ -4323,11 +4379,18 @@ export function install(rt) {
     }
     for (const item of outboundItems) {
       if (item.kind !== 'bot' && (item.kind !== 'view' || item.pending === true)) continue
+      const body = item.kind === 'bot' ? item.text : viewCardText({ title: item.title, view: item.view }) || (item.title ?? '')
+      if (item.kind === 'bot' && isSilentTurnText(body) && (origin === undefined || silentBotTurn)) continue
       if (origin === undefined) {
-        warnWithheldOrigin(session.id, event.data?.turn ?? turnWork.get(session.id)?.turn)
+        // A member's own Session also streams the line the room ledger posts.
+        // The room handler is the one copy that reaches Telegram.
+        if (proactivePush.has(session.id) && !rt.groupOwners.has(session.id)) {
+          sendProactive(telegramDirects(botId), body, { sessionId: session.id, botId })
+        } else {
+          warnWithheldOrigin(session.id, event.data?.turn ?? turnWork.get(session.id)?.turn)
+        }
         continue
       }
-      const body = item.kind === 'bot' ? item.text : viewCardText({ title: item.title, view: item.view }) || (item.title ?? '')
       if (item.kind === 'bot' && silentBotTurn && isSilentTurnText(body)) continue
       sendReply(origin, body, { sessionId: session.id, botId })
     }
@@ -4339,7 +4402,12 @@ export function install(rt) {
     const roomSessionId = room.sessionId ?? room.id
     const origin = originOf(roomSessionId)
     if (origin === undefined) {
-      warnWithheldOrigin(roomSessionId, turnWork.get(roomSessionId)?.turn)
+      if (proactivePush.has(roomSessionId)) {
+        const bound = telegramRooms(room.id)
+        sendProactive(bound.length > 0 ? bound : telegramDirects(line.botId), line.text, { sessionId: roomSessionId, botId: line.botId, prefix: `**${line.who}**: ` })
+      } else {
+        warnWithheldOrigin(roomSessionId, turnWork.get(roomSessionId)?.turn)
+      }
       return
     }
     sendReply(origin, line.text, { sessionId: roomSessionId, botId: line.botId, prefix: `**${line.who}**: ` })

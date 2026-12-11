@@ -2543,16 +2543,27 @@ test('API turns cannot acquire an IM origin from input arriving during their out
   assert.equal(s.fake.sent.some(entry => entry.text.includes('API-only output')), false)
 })
 
-test('reply origin: a peer Bot message and a scheduled task do not reach IM', async (t) => {
+test('reply origin: a peer Bot message stays in the chat; a reminder reaches the paired Telegram chat', async (t) => {
   const s = await start()
   t.after(s.stop)
-  await pairedConn(s)
-  for (const source of [{ kind: 'peer', from: 'b' }, { kind: 'schedule', taskId: 't1' }]) {
-    s.emitEvent('a', 'user/message', { source, content: [{ type: 'text', text: 'work for you' }] })
-    s.emitEvent('a', 'assistant/message', { message: { content: [{ type: 'text', text: 'internal reply' }] } })
-    await s.flush()
-  }
-  assert.equal(s.fake.sent.length, 0)
+  const { one } = await pairedConn(s)
+  one.chats['dm-u1'] = { kind: 'direct', title: 'U1', at: 1 }
+  await s.rt.save()
+  s.emitEvent('a', 'turn/start', { turn: 1 })
+  s.emitEvent('a', 'user/message', { source: { kind: 'peer', from: 'b' }, content: [{ type: 'text', text: 'work for you' }] })
+  s.emitEvent('a', 'assistant/message', { message: { content: [{ type: 'text', text: 'internal reply' }] } })
+  await s.flush()
+  assert.equal(s.fake.sent.length, 0, 'a peer Bot message is not a message to the user')
+  s.emitEvent('a', 'turn/start', { turn: 2 })
+  s.emitEvent('a', 'user/message', { source: { kind: 'schedule', taskId: 't1' }, content: [{ type: 'text', text: '[SCHEDULE CHANGE]\nschedule_id_json: "t1"' }] })
+  s.emitEvent('a', 'assistant/message', { message: { content: [{ type: 'text', text: 'admin note' }] } })
+  await s.flush()
+  assert.equal(s.fake.sent.length, 0, 'a schedule-change notice is not a reminder')
+  s.emitEvent('a', 'turn/start', { turn: 3 })
+  s.emitEvent('a', 'user/message', { source: { kind: 'schedule', taskId: 't1' }, content: [{ type: 'text', text: 'work for you' }] })
+  s.emitEvent('a', 'assistant/message', { message: { content: [{ type: 'text', text: 'reminder reply' }] } })
+  await s.flush()
+  assert.deepEqual(s.fake.sent.map(entry => [entry.chat.key, entry.text]), [['dm-u1', 'reminder reply']])
 })
 
 test('reply origin: another source in the same turn keeps the IM origin', async (t) => {
