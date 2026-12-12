@@ -637,7 +637,8 @@ test('connectors/mail Google OAuth callback delivers complete 200 HTML without T
   const cbResp = await fetch(`${redirectUri}?code=auth-code-1&state=${encodeURIComponent(stateParam)}`)
   assert.equal(cbResp.status, 200)
   const html = await cbResp.text()
-  assert.match(html, /Signed in — you can close this tab/)
+  assert.match(html, /Signed in/)
+  assert.match(html, /close this tab/)
 
   // Success is sent only after the account and credentials are saved.
   assert.equal(savedCount, 1)

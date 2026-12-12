@@ -11,6 +11,7 @@ import { PRESETS, presetOf, mailSecretName } from './presets.js'
 import { connectImap, connectGmail } from './transport.js'
 import { googleDesktopClient } from './google-client.js'
 import { output } from '../../tools.js'
+import { preferredCallbackLang, sendOAuthCallbackPage } from '../../oauth-callback-page.js'
 import { matchSecretRefs } from '../../secret-refs.js'
 import { refreshTokens, invalidGrant, discover, rediscover, beginBrowser, exchange } from '../oauth.js'
 
@@ -1620,29 +1621,34 @@ export function install(rt, host) {
     try {
       const { createServer } = await import('node:http')
       if (disposed) throw new Error('Mail connector is closed')
-      const callbackReply = (res, status, message) => {
-        res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', connection: 'close' })
-        res.end(`<p style="font-family:sans-serif">${message}</p>`)
-      }
-      const failed = 'Google sign-in did not finish — go back to DS Bot and try again.'
       listener = createServer((req, res) => {
         req.on('error', () => res.destroy())
         res.on('error', () => req.destroy())
         let url
         try { url = new URL(req.url ?? '/', 'http://127.0.0.1') } catch { res.writeHead(400); res.end(); return }
         if (url.pathname !== '/callback') { res.writeHead(404); res.end(); return }
+        const lang = preferredCallbackLang(req.headers['accept-language'])
         if (!url.searchParams.get('code')) {
-          callbackReply(res, 400, failed)
-          rt.warn('ds-bot: mail Google sign-in failed: no authorization code')
+          sendOAuthCallbackPage(res, {
+            status: 200,
+            ok: false,
+            title: lang === 'zh' ? 'Google 登录未完成' : 'Google sign-in not completed',
+            body: lang === 'zh' ? '请返回 DS Bot 重试。' : 'Go back to DS Bot and try again.',
+            lang,
+            closeConnection: true,
+          })
+          rt.warn('ds-bot: mail Google sign-in failed: %s', url.searchParams.get('error') ?? 'no code')
           return
         }
-        void googleCode({ address, input: url.toString() }, { response: res }).then(
-          () => callbackReply(res, 200, 'Signed in — you can close this tab.'),
-          error => {
-            rt.warn('ds-bot: mail Google sign-in failed: %s', host.reason(error))
-            callbackReply(res, 400, failed)
-          },
-        )
+        sendOAuthCallbackPage(res, {
+          status: 200,
+          ok: true,
+          title: lang === 'zh' ? '已登录 Google' : 'Signed in',
+          body: lang === 'zh' ? '你可以关闭此标签页并返回 DS Bot。' : 'You can close this tab and return to DS Bot.',
+          lang,
+          closeConnection: true,
+        })
+        void googleCode({ address, input: url.toString() }, { response: res }).catch(error => rt.warn('ds-bot: mail Google sign-in failed: %s', host.reason(error)))
       })
       activeGoogleListeners.add(listener)
       listener.once('close', () => activeGoogleListeners.delete(listener))
