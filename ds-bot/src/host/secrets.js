@@ -12,6 +12,7 @@ import { carryPrefixReusableCompaction } from './cache-prefix.js'
 import { VAULT_SHELL_TOOL } from './constants.js'
 import { TERMINAL_WORK_STATUSES } from './coordination-db.js'
 import { lookupExecutableTool } from './dsh-tools-compat.js'
+import { keychainFor } from './secrets-keychain.js'
 import { cleanPassphrase, decryptSecrets, encryptSecrets, isEncryptedSecretsFile, passphraseFromEnv } from './secrets-crypto.js'
 import { createSecretRefs, hashShellValue, shellFileKey } from './secret-refs.js'
 import { createDefaultProviderRegistry } from './secret-providers/registry.js'
@@ -353,6 +354,23 @@ export function install(rt) {
     ...(store.locked && store.reason ? { reason: store.reason } : {}),
   })
   const LOCKED = 'The secrets store is locked. Unlock it in Settings → Secrets, or start DS Bot with DS_BOT_SECRETS_PASSPHRASE_FILE set to a file that holds the passphrase.'
+  // Remembering the passphrase is what lets Telegram start after a restart. The
+  // keychain item is this bot home's, so another home does not open this file.
+  const keychain = keychainFor(rt.config)
+  const rememberPassphrase = (passphrase) => {
+    if (keychain === null) return
+    let saved = false
+    try {
+      saved = keychain.save(home, passphrase) === true
+    } catch {
+      saved = false
+    }
+    if (!saved) rt.warn('ds-bot: the secrets passphrase could not be saved for the next start. Connections such as Telegram stay locked until it is entered again.')
+  }
+  const forgetPassphrase = () => {
+    if (keychain === null) return
+    try { keychain.forget(home) } catch { /* a missing item is already forgotten */ }
+  }
 
   /** @type {Map<string, {name:string, value?:string, kind?:'external', providerId?:string, reference?:string, purpose:string, scope:'all'|string[], requestedBy:string|null, groupPrivate?:boolean, approvedRequesters?:string[], createdAt:number, updatedAt:number, lastUsedAt?:number}>} */
   const secrets = new Map()
@@ -737,6 +755,16 @@ export function install(rt) {
           return
         }
       }
+      let fromKeychain = false
+      if (passphrase === null && keychain !== null) {
+        let remembered
+        try { remembered = keychain.read(home) } catch { remembered = undefined }
+        if (typeof remembered === 'string' && remembered !== '') {
+          passphrase = remembered
+          source = 'keychain'
+          fromKeychain = true
+        }
+      }
       if (passphrase === null) {
         store.locked = true
         store.reason = 'missing-passphrase'
@@ -749,10 +777,21 @@ export function install(rt) {
       try {
         payload = decryptSecrets(parsed, passphrase)
       } catch (error) {
-        store.locked = true
-        store.reason = 'wrong-passphrase'
         store.passphrase = null
         secrets.clear()
+        if (fromKeychain) {
+          // A stale login-keychain item must not keep the store looking like the
+          // user typed the wrong passphrase. Drop it and ask again once.
+          forgetPassphrase()
+          store.locked = true
+          store.reason = 'missing-passphrase'
+          store.source = null
+          notify({ declare })
+          rt.warn('ds-bot: the saved secrets passphrase no longer opens the store. Enter it again in Settings → Secrets.')
+          return
+        }
+        store.locked = true
+        store.reason = 'wrong-passphrase'
         notify({ declare })
         rt.warn('ds-bot: the secrets file could not be unlocked (%s). Unlock it in Settings → Secrets or fix the passphrase source.', error?.message ?? error)
         return
@@ -1585,6 +1624,7 @@ export function install(rt) {
       store.passphrase = passphrase
       blocked = undefined
       fillSecrets(payload)
+      rememberPassphrase(passphrase)
       changed()
       if (rt.readOnly() === undefined) {
         for (const botId of new Set(groupTombstones.flatMap(entry => entry.bots))) {
@@ -1626,6 +1666,7 @@ export function install(rt) {
         }
         throw error
       }
+      rememberPassphrase(passphrase)
       changed()
       await rt.save()
       return secretStoreStatus()
@@ -1671,6 +1712,7 @@ export function install(rt) {
         throw error
       }
       store.passphrase = null
+      forgetPassphrase()
       changed()
       await rt.save()
       return secretStoreStatus()

@@ -25,7 +25,7 @@ const TEAM = {
 const PASS = 'correct horse battery staple'
 const fresh = () => `t-${randomBytes(12).toString('hex')}`
 
-function start({ home = mkdtempSync(join(tmpdir(), 'ds-bot-secrets-enc-')) } = {}) {
+function start({ home = mkdtempSync(join(tmpdir(), 'ds-bot-secrets-enc-')), secretsKeychain } = {}) {
   if (!existsSync(join(home, 'state.json'))) writeFileSync(join(home, 'state.json'), JSON.stringify(TEAM))
   const contributors = []
   const shellEnv = {
@@ -42,7 +42,7 @@ function start({ home = mkdtempSync(join(tmpdir(), 'ds-bot-secrets-enc-')) } = {
   ctx.llm.stream = () => (async function* () {})()
   let route
   ctx.connection.fetch.register = (options) => { route = options; return () => {} }
-  const rt = createRuntime(ctx, { home })
+  const rt = createRuntime(ctx, { home, ...(secretsKeychain === undefined ? {} : { secretsKeychain }) })
   const call = async (endpoint, payload) => {
     const response = await route.fetch(new Request('http://localhost/api/bot', { method: 'POST', body: JSON.stringify({ endpoint, payload }) }))
     return response.json()
@@ -304,4 +304,65 @@ test('a reading window can unlock locally and incremental polls include the unlo
     if (reader) await reader.stop({ keep: true })
     await owner.stop()
   }
+})
+
+function memoryKeychain() {
+  const items = new Map()
+  return {
+    items,
+    read: home => items.get(home),
+    save(home, passphrase) {
+      items.set(home, passphrase)
+      return true
+    },
+    forget(home) {
+      items.delete(home)
+      return true
+    },
+  }
+}
+
+test('a passphrase saved when secrets are encrypted opens that home on the next start', async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'ds-bot-secrets-enc-'))
+  t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5 }))
+  const keychain = memoryKeychain()
+  const secret = fresh()
+  await withEnv({ [PASSPHRASE_ENV]: undefined, [PASSPHRASE_FILE_ENV]: undefined }, async () => {
+    const first = start({ home, secretsKeychain: keychain })
+    assert.equal((await first.call('secret-set', { name: 'DEMO_TOKEN', value: secret })).ok, true)
+    assert.equal((await first.call('secret-encrypt', { passphrase: PASS })).ok, true)
+    assert.equal(keychain.items.get(home), PASS)
+    assert.equal(rawText(home).includes(PASS), false)
+    await first.stop({ keep: true })
+
+    const next = start({ home, secretsKeychain: keychain })
+    try {
+      assert.deepEqual((await next.view()).secretStore, { mode: 'encrypted', locked: false, source: 'keychain' })
+      assert.equal(next.rt.secretValue('DEMO_TOKEN'), secret)
+      assert.equal((await next.call('secret-decrypt', { passphrase: PASS })).ok, true)
+      assert.equal(keychain.items.has(home), false)
+    } finally {
+      await next.stop({ keep: true })
+    }
+  })
+})
+
+test('a saved passphrase that no longer opens the file is forgotten and the store stays locked', async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'ds-bot-secrets-enc-'))
+  t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5 }))
+  writeFileSync(join(home, 'secrets.json'), JSON.stringify(encryptSecrets({ version: 1, secrets: [{ name: 'DEMO_TOKEN', value: fresh(), purpose: '', scope: 'all' }] }, PASS)))
+  const keychain = memoryKeychain()
+  keychain.items.set(home, 'not the saved passphrase')
+  await withEnv({ [PASSPHRASE_ENV]: undefined, [PASSPHRASE_FILE_ENV]: undefined }, async () => {
+    const host = start({ home, secretsKeychain: keychain })
+    try {
+      const store = (await host.view()).secretStore
+      assert.equal(store.locked, true)
+      assert.equal(store.reason, 'missing-passphrase')
+      assert.equal(host.rt.secretValue('DEMO_TOKEN'), undefined)
+      assert.equal(keychain.items.has(home), false)
+    } finally {
+      await host.stop({ keep: true })
+    }
+  })
 })
