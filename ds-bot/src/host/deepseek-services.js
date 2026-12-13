@@ -247,8 +247,20 @@ export function install(rt) {
   // One provider for DSH's voice input. It has no model to download: readiness is
   // exactly "the API key resolves", which the Settings page renders as setup state.
   // The registry itself tracks provider registration; this flag lets the status
-  // answer why it did not happen (service missing vs. id taken).
+  // answer why it did not happen (service missing vs. a refused id). The Voice
+  // Input plugin already registers the official recognizer under this same id,
+  // and that registration is this service, so it counts as registered.
   let asrRegistration = 'pending'
+  const asrAlreadyThere = (service) => {
+    if (typeof service?.listProviders !== 'function') return false
+    try {
+      const listed = service.listProviders()
+      return Array.isArray(listed) && listed.some(info => info?.id === ASR_PROVIDER_ID)
+    } catch {
+      return false
+    }
+  }
+  const asrAlreadyRegistered = (error) => String(error?.message ?? error).includes(`Speech provider already registered: ${ASR_PROVIDER_ID}`)
   let asrReady = null
   const asrListeners = new Set()
   let asrGeneration = 0
@@ -374,11 +386,21 @@ export function install(rt) {
       try {
         const service = serviceOf(ctx, 'speechToText')
         if (typeof service?.register !== 'function') return
-        unregister = service.register(asrProvider)
-        asrRegistration = 'registered'
-        scheduleAsrRefresh()
+        if (asrAlreadyThere(service)) {
+          asrRegistration = 'registered'
+          scheduleAsrRefresh()
+        } else {
+          unregister = service.register(asrProvider)
+          asrRegistration = 'registered'
+          scheduleAsrRefresh()
+        }
       } catch (error) {
-        asrRegistration = `another provider already answers as ${ASR_PROVIDER_ID}: ${error?.message ?? error}`
+        if (asrAlreadyRegistered(error)) {
+          asrRegistration = 'registered'
+          scheduleAsrRefresh()
+        } else {
+          asrRegistration = `another provider already answers as ${ASR_PROVIDER_ID}: ${error?.message ?? error}`
+        }
       }
       // Readiness re-reads on key changes, on the route's settings document
       // (baseURL/apiKeyEnv may move the effective endpoint), and on the provider

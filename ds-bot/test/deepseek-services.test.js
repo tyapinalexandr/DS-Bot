@@ -189,7 +189,7 @@ test('status is local: no fetch, prefs normalized, speech.ready requires registr
   assert.equal(afterMounted.speech.ready, true)
   assert.equal(afterMounted.speech.reason, undefined)
 
-  // If another provider already took deepseek-asr, speech.ready stays false and surfaces the reason.
+  // A refusal that is not the official recognizer still stays unregistered.
   const { rt: duplicate } = setup({
     keys: { DEEPSEEK_API_KEY: 'sk-x' },
     speechToText: { register: () => { throw new Error('id taken') } },
@@ -200,6 +200,33 @@ test('status is local: no fetch, prefs normalized, speech.ready requires registr
   assert.equal(afterDuplicate.speech.registered, false)
   assert.equal(afterDuplicate.speech.ready, false)
   assert.match(afterDuplicate.speech.reason, /id taken/)
+
+  // Voice Input already registered the official deepseek-asr provider. That is
+  // this recognizer, so the page is ready and DS Bot does not register a second one.
+  let officialRegisters = 0
+  const { rt: official } = setup({
+    keys: { DEEPSEEK_API_KEY: 'sk-x' },
+    speechToText: {
+      listProviders: () => [{ id: 'deepseek-asr', name: 'DeepSeek Speech Recognition' }],
+      register: () => { officialRegisters += 1; return () => {} },
+    },
+    inject: (_deps, fn) => fn({ effect: execute => execute() }),
+  })
+  const afterOfficial = await official.servicesStatus()
+  assert.equal(officialRegisters, 0)
+  assert.equal(afterOfficial.speech.registered, true)
+  assert.equal(afterOfficial.speech.ready, true)
+  assert.equal(afterOfficial.speech.reason, undefined)
+
+  const { rt: raced } = setup({
+    keys: { DEEPSEEK_API_KEY: 'sk-x' },
+    speechToText: { register: () => { throw new Error('Speech provider already registered: deepseek-asr') } },
+    inject: (_deps, fn) => fn({ effect: execute => execute() }),
+  })
+  const afterRaced = await raced.servicesStatus()
+  assert.equal(afterRaced.speech.registered, true)
+  assert.equal(afterRaced.speech.ready, true)
+  assert.equal(afterRaced.speech.reason, undefined)
 })
 
 test('config patch: absent keeps, null resets, invalid refuses', async () => {
