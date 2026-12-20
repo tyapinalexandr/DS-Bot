@@ -172,6 +172,7 @@ test('the registered canvas route answers GET and HEAD, rejects writes and expir
     register(route) {
       assert.equal(route.kind, 'prefix')
       assert.equal(route.path, '/api/bot-canvas')
+      assert.equal(route.auth, 'anonymous', 'the ticket is the admission, not a DSH session cookie')
       handler = route.handler
       return () => {}
     },

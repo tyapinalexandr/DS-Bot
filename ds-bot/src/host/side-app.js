@@ -829,6 +829,11 @@ export function install(rt) {
     sub.effect(() => webServer.register({
       kind: 'prefix',
       path: CANVAS_ROUTE,
+      // The ticket is the authorization, not the DSH session cookie: a preview
+      // opened in another tab or shared by its URL must not need one. DSH 0.3
+      // requires named routes by default, so this handler stays anonymous and
+      // keeps checking its own ticket.
+      auth: 'anonymous',
       handler: canvasRouteHandler,
     }), 'ds-bot: canvas route')
   }
