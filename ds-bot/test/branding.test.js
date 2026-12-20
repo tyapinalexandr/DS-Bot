@@ -95,6 +95,9 @@ test('the PWA routes serve a scoped manifest and original DS Bot icons', () => {
     '/ds-bot/manifest.webmanifest',
   ]) assert.ok(routes.has(path), path)
   assert.equal(routes.size, 6)
+  for (const [path, route] of routes) {
+    assert.equal(route.auth, 'anonymous', `${path} must load without a session cookie`)
+  }
 
   let body
   let headers

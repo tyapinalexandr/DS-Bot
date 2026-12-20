@@ -50,6 +50,10 @@ export function install(rt) {
       sub.effect(() => web.register({
         kind: 'exact',
         path: `/ds-bot/${name}`,
+        // Chrome fetches the manifest and icons without the session cookie;
+        // DSH 0.3 makes named routes require one by default, and a 401 here
+        // cancels the install prompt. These files are the same for every visitor.
+        auth: 'anonymous',
         handler: (request, response) => reply(response, type, body),
       }), `ds-bot: PWA ${name}`)
     }
