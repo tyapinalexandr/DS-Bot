@@ -667,6 +667,7 @@ export function install(rt, host) {
         const request = {
           id: randomUUID(),
           ...(exec.callId ? { callId: exec.callId } : {}),
+          ...(typeof exec.rootCallId === 'string' && exec.rootCallId !== '' && exec.rootCallId !== exec.callId ? { rootCallId: exec.rootCallId } : {}),
           sessionId: exec.agent?.id,
           account: account.id,
           to: String(args.to ?? ''), cc: String(args.cc ?? ''), bcc: String(args.bcc ?? ''),
@@ -738,9 +739,9 @@ export function install(rt, host) {
     }
   }
 
-  const tell = async (botId, text) => {
+  const tell = async (botId, text, callId, rootCallId) => {
     if (rt.botOf(botId) === undefined) return
-    await rt.deliver({ toId: botId, role: 'mail', text }).catch(error => rt.warn('ds-bot: mail note to %s failed: %s', botId, error))
+    await rt.deliver({ toId: botId, role: 'mail', text, ...(callId ? { callId } : {}), ...(rootCallId ? { rootCallId } : {}) }).catch(error => rt.warn('ds-bot: mail note to %s failed: %s', botId, error))
   }
 
   const applyRules = (patch) => {
@@ -1265,7 +1266,7 @@ export function install(rt, host) {
               request.settledAt = settledAt
             },
           })
-          if (!disposed) await tell(botId, `The user canceled sending "${snapshot.subject}". Nothing was sent.`)
+          if (!disposed) await tell(botId, `The user canceled sending "${snapshot.subject}". Nothing was sent.`, request.callId, request.rootCallId)
           return true
         }
 
@@ -1281,7 +1282,7 @@ export function install(rt, host) {
               request.settledAt = settledAt
             },
           })
-          if (!disposed) await tell(botId, `The account for "${snapshot.subject}" is gone, so nothing was sent.`)
+          if (!disposed) await tell(botId, `The account for "${snapshot.subject}" is gone, so nothing was sent.`, request.callId, request.rootCallId)
           return true
         }
 
@@ -1322,7 +1323,7 @@ export function install(rt, host) {
             },
           })
           if (!disposed) {
-            await tell(botId, `Sending "${snapshot.subject}" failed before dispatch: ${reasonText}. Nothing was sent. You can try mail_send again.`)
+            await tell(botId, `Sending "${snapshot.subject}" failed before dispatch: ${reasonText}. Nothing was sent. You can try mail_send again.`, request.callId, request.rootCallId)
           }
           return true
         }
@@ -1355,7 +1356,7 @@ export function install(rt, host) {
               request.settledAt = settledAt
             },
           })
-          if (!disposed) await tell(botId, `The account for "${snapshot.subject}" is gone, so nothing was sent.`)
+          if (!disposed) await tell(botId, `The account for "${snapshot.subject}" is gone, so nothing was sent.`, request.callId, request.rootCallId)
           return true
         }
 
@@ -1468,6 +1469,8 @@ export function install(rt, host) {
             await tell(
               botId,
               `Sending "${snapshot.subject}" failed after dispatch started: ${reasonText}. Delivery cannot be confirmed — check the Sent folder or ask the user before attempting to send again.`,
+              request.callId,
+              request.rootCallId,
             )
           }
           return true
@@ -1532,7 +1535,7 @@ export function install(rt, host) {
           else if (current === attemptedTarget) applySentTo(current)
         }
         if (!disposed) {
-          await tell(botId, `The user sent "${snapshot.subject}" to ${snapshot.to} from ${liveAccount.address}.`)
+          await tell(botId, `The user sent "${snapshot.subject}" to ${snapshot.to} from ${liveAccount.address}.`, request.callId, request.rootCallId)
         }
         return true
       } finally {
@@ -1638,6 +1641,20 @@ export function install(rt, host) {
             closeConnection: true,
           })
           rt.warn('ds-bot: mail Google sign-in failed: %s', url.searchParams.get('error') ?? 'no code')
+          return
+        }
+        const waiting = googlePendings.get(address) ?? [...googlePendings.values()][0]
+        const givenState = url.searchParams.get('state')
+        if (waiting?.state !== undefined && givenState !== waiting.state) {
+          sendOAuthCallbackPage(res, {
+            status: 400,
+            ok: false,
+            title: lang === 'zh' ? 'Google 登录未完成' : 'Google sign-in not completed',
+            body: lang === 'zh' ? '请返回 DS Bot 重试。' : 'Go back to DS Bot and try again.',
+            lang,
+            closeConnection: true,
+          })
+          rt.warn('ds-bot: mail Google sign-in failed: %s', 'The sign-in answer is not for this attempt')
           return
         }
         sendOAuthCallbackPage(res, {

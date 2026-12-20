@@ -17,9 +17,10 @@ import { checkMobileReleaseNotes, openMobileReleaseNotes, seedFreshInstallReleas
 import { ReleaseNotesModal } from './src/ui/ReleaseNotesModal.tsx'
 import { stopBackgroundSync, stopHeadlessKeepalive } from './src/team/background-task.ts'
 import { errorText } from './src/team/link.ts'
+import { refreshNativeLocaleChannels } from './src/team/live-activity-bridge.ts'
 import { applyBackgroundDeliveryPrefs } from './src/team/notification-bridge.ts'
 import { parseOpenChatUrl, type OpenChatLink } from './src/team/notifications.ts'
-import { setNativeUiState } from './src/team/notifications-native'
+import { clearIosBadge, setNativeUiState } from './src/team/notifications-native'
 import { loadSeen } from './src/team/seen.ts'
 import { DEMO, DemoProvider, TeamProvider, useTeam } from './src/team/context.tsx'
 import { ErrorBoundary } from './src/ui/error-boundary.tsx'
@@ -51,6 +52,7 @@ function useLang(): string | undefined {
       setLang(next)
       setLangState(next)
       void setNativeUiLanguage(next)
+      void refreshNativeLocaleChannels()
     }
     const read = () => void readPrefs().then(apply).catch(() => apply({}))
     read()
@@ -156,6 +158,11 @@ function Boot({ lang }: { lang?: string }) {
       }
       uiReadyRef.current = syncUiState(AppState.currentState)
       appSub = AppState.addEventListener('change', next => { void syncUiState(next) })
+    } else if (Platform.OS === 'ios') {
+      if (AppState.currentState === 'active') void clearIosBadge()
+      appSub = AppState.addEventListener('change', next => {
+        if (next === 'active') void clearIosBadge()
+      })
     }
     const stopUpdater = startAppUpdateMonitor()
     const applyDeepLink = async (url?: string | null) => {
@@ -178,7 +185,14 @@ function Boot({ lang }: { lang?: string }) {
       if (!DEMO && target.hostId) {
         const { computers } = await listComputers()
         const matched = computers.find(item => item.hostDeviceId === target.hostId)
-        if (matched === undefined) return false
+        if (matched === undefined) {
+          if (target.kind !== 'needs') return false
+          if (active) {
+            setAdding(false)
+            setOpenLink({ kind: 'needs' })
+          }
+          return true
+        }
         await setActiveComputer(matched.hostDeviceId)
         if (active) {
           setAdding(false)

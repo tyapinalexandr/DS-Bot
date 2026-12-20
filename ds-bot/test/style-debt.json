@@ -107,6 +107,9 @@
     "styles.js": {
       "!important": 62
     },
+    "team-workspace-hide.js": {
+      "!important": 1
+    },
     "usage-page.js": {
       "!important": 2
     }
