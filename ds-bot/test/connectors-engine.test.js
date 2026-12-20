@@ -462,6 +462,46 @@ test('gateway retries once on a 401 after the credential hook refreshes', async 
 
 // --- engine -----------------------------------------------------------------
 
+test('official Notion and Linear plugins keep DS Bot from mounting those connectors', async (t) => {
+  const home = teamHome({
+    connectors: {
+      notion: { connectedAt: 1, offFor: ['m1'] },
+      linear: { connectedAt: 1 },
+    },
+  })
+  const ctx = fakeContext({
+    services: {
+      mcpManager: { list: () => [{ name: 'notion' }] },
+      pluginManager: { listBundles: async () => [{ name: '@deepseek-ai/dsh-linear', enabled: true }] },
+    },
+  })
+  const mounted = mounts(ctx)
+  const rt = createRuntime(ctx, { home, github: false })
+  t.after(async () => { await ctx.dispose(); rmSync(home, { recursive: true, force: true }) })
+  await rt.load()
+  await rt.loadSecrets()
+  await rt.secretEndpoint('secret-set', { name: 'CONNECTOR_NOTION_TOKEN', value: 'notion-token', scope: [] })
+  await rt.secretEndpoint('secret-set', { name: 'CONNECTOR_LINEAR_TOKEN', value: 'linear-token', scope: [] })
+  await rt.connectorEndpoint('connector-retry', { id: 'notion' })
+  await rt.connectorEndpoint('connector-retry', { id: 'linear' })
+  const view = rt.connectorsView()
+  const notion = view.connectors.find(entry => entry.id === 'notion')
+  const linear = view.connectors.find(entry => entry.id === 'linear')
+  assert.equal(notion.state, 'official')
+  assert.equal(notion.officialPlugin, 'Notion plugin')
+  assert.equal(notion.readOnly, undefined)
+  assert.equal(linear.state, 'official')
+  assert.equal(linear.officialPlugin, 'Linear plugin')
+  assert.equal(mounted.filter(row => row.config?.serverName === 'notion' || row.config?.serverName === 'linear').length, 0)
+  assert.deepEqual(rt.connectorOffFor('m1').filter(prefix => prefix.startsWith('mcp__notion__') || prefix.startsWith('mcp__linear__')), [])
+  await assert.rejects(() => rt.connectorEndpoint('connector-connect', { id: 'notion' }), /Notion plugin/)
+  const list = rt.teamTools.find(tool => tool.name === 'list_connectors')
+  const text = await list.execute({}, { agent: { id: 'm1' } })
+  assert.match(text, /Notion \(notion\).*provided by the Notion plugin/)
+  assert.match(text, /Linear \(linear\).*provided by the Linear plugin/)
+  assert.doesNotMatch(text, /turned off for you/)
+})
+
 test('refresh is single-flight, rotates the refresh token, and invalid_grant means sign-in again', async (t) => {
   const home = teamHome({ connectors: { notion: { oauth: { authorizationServerUrl: 'https://as.test', resource: 'https://mcp.test/mcp', scope: 's' }, client: { via: 'dcr', clientId: 'dcr-1' } } } })
   const ctx = fakeContext()

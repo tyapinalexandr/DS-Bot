@@ -9,7 +9,7 @@ import { readFile } from 'node:fs/promises'
 import { homedir, platform } from 'node:os'
 import { join } from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { CATALOG, entryOf, customId, tokenSecretOf, refreshSecretOf, clientSecretOf, keySecretOf, envSecretOf } from './catalog.js'
+import { CATALOG, OFFICIAL_MCP_PLUGINS, entryOf, customId, tokenSecretOf, refreshSecretOf, clientSecretOf, keySecretOf, envSecretOf } from './catalog.js'
 import * as oauth from './oauth.js'
 import { createGateway, isAllowedConnectorUrl } from './gateway.js'
 import { install as installMail } from './mail/index.js'
@@ -259,6 +259,8 @@ export function install(rt) {
 
   const connectorState = (id) => {
     if (id === 'x') return xApi?.currentState?.() ?? { state: 'off' }
+    const official = officialFor(id)
+    if (official) return { state: 'official', officialPlugin: official.plugin }
     const mount = mounts.get(id)
     const status = statuses.get(id)
     const connected = hasCredential(id)
@@ -304,6 +306,7 @@ export function install(rt) {
   }
 
   async function mountOne(id) {
+    if (officialFor(id)) return
     const fp = await fingerprint(id)
     if (mounts.get(id)?.fp === fp) return
     await unmount(id)
@@ -325,6 +328,12 @@ export function install(rt) {
       await unmount(id)
       if (stopped || !hasCredential(id)) return
       const message = reason(error)
+      // The official plugin reserved this server name between the check and the mount.
+      if (OFFICIAL_MCP_PLUGINS[id] && NAME_TAKEN.test(message)) {
+        claimedOfficial.set(id, OFFICIAL_MCP_PLUGINS[id])
+        statuses.delete(id)
+        return
+      }
       mounts.set(id, { fp, error: message })
       if (statuses.get(id)?.state !== 'needs-sign-in') {
         statuses.set(id, { state: 'error', error: message, owner: 'mount' })
@@ -361,14 +370,56 @@ export function install(rt) {
     }
   }
 
+  // A server name the official plugin already registered, or a bundle we have
+  // seen enabled. `mcpManager.list()` is checked live; the map covers the bundle
+  // listing and a mount that lost the name race.
+  const claimedOfficial = new Map()
+  const serviceOf = (name) => (typeof ctx.get === 'function' ? ctx.get(name) : null)
+  const managerClaims = (id) => {
+    const manager = serviceOf('mcpManager')
+    if (typeof manager?.list !== 'function') return false
+    try {
+      const rows = manager.list()
+      return Array.isArray(rows) && rows.some(row => row?.name === id)
+    } catch {
+      return false
+    }
+  }
+  const officialFor = (id) => {
+    const spec = OFFICIAL_MCP_PLUGINS[id]
+    if (!spec) return null
+    if (claimedOfficial.has(id) || managerClaims(id)) return spec
+    return null
+  }
+  const NAME_TAKEN = /serverName ".+" is already in use/
+  async function refreshOfficialClaims() {
+    let bundles = []
+    const plugins = serviceOf('pluginManager')
+    if (typeof plugins?.listBundles === 'function') {
+      try { bundles = await plugins.listBundles() } catch { bundles = [] }
+    }
+    for (const [id, spec] of Object.entries(OFFICIAL_MCP_PLUGINS)) {
+      const bundle = Array.isArray(bundles) ? bundles.find(row => row?.name === spec.packageName) : undefined
+      if (bundle?.enabled === true || managerClaims(id)) claimedOfficial.set(id, spec)
+      else if (bundle?.enabled === false) claimedOfficial.delete(id)
+    }
+  }
+
   async function reconcile(force = false) {
     await resolveConnectorSecrets()
+    await refreshOfficialClaims()
     for (const id of mounts.keys()) {
       const missing = !hasCredential(id)
-      if (force || missing) await unmount(id, { invalidate: missing })
+      const yielded = officialFor(id) !== null
+      // Keep a saved DS Bot sign-in for when the official plugin is turned off.
+      if (force || missing || yielded) await unmount(id, { invalidate: missing && !yielded })
     }
     for (const entry of entries()) {
       if (entry.id === 'mail' || entry.id === 'x' || !hasCredential(entry.id)) continue
+      if (officialFor(entry.id)) {
+        statuses.delete(entry.id)
+        continue
+      }
       await mountOne(entry.id)
     }
   }
@@ -386,7 +437,7 @@ export function install(rt) {
 
   async function restartMount(id) {
     await unmount(id)
-    if (!stopped && hasCredential(id)) await mountOne(id)
+    if (!stopped && hasCredential(id) && officialFor(id) === null) await mountOne(id)
   }
 
   function remount(id, shouldRetry) {
@@ -1066,20 +1117,20 @@ export function install(rt) {
       const self = rt.selfOf(exec.agent?.id)
       const bot = rt.botOf(self)
       if (!bot) return 'Only Bots on the team can use list_connectors.'
+      await refreshOfficialClaims()
       const rows = entries().filter(entry => entry.id !== 'mail' || mailHasAccounts())
       if (rows.length === 0) return 'No connectors are set up.'
       const lines = rows.map((entry) => {
+        const viewed = entry.id === 'mail' ? null : connectorState(entry.id)
         const label = entry.id === 'mail'
           ? (mailHasAccounts() ? 'connected' : 'not connected')
-          : (() => {
-            const { state: s } = connectorState(entry.id)
-            if (s === 'ready') return 'connected'
-            if (s === 'connecting') return 'connecting'
-            if (s === 'needs-sign-in') return 'needs sign-in'
-            if (s === 'error') return 'error'
-            return 'not connected'
-          })()
-        const usable = !offFor(entry.id).includes(bot.id)
+          : viewed.state === 'official' ? `provided by the ${viewed.officialPlugin}`
+            : viewed.state === 'ready' ? 'connected'
+              : viewed.state === 'connecting' ? 'connecting'
+                : viewed.state === 'needs-sign-in' ? 'needs sign-in'
+                  : viewed.state === 'error' ? 'error'
+                    : 'not connected'
+        const usable = viewed?.state === 'official' || !offFor(entry.id).includes(bot.id)
         return `- ${entry.name} (${entry.id}) — ${entry.about} — ${label}${usable ? '' : '; turned off for you'}`
       })
       return ['Connectors:', ...lines].join('\n')
@@ -1172,6 +1223,9 @@ export function install(rt) {
       const agentId = exec.agent?.id
       const bot = rt.botOf(rt.selfOf(agentId))
       if (bot === undefined) return 'Only Bots on the team can use request_connector.'
+      await refreshOfficialClaims()
+      const official = officialFor(id)
+      if (official) return `${entry.name} is provided by the ${official.plugin}. Its tools are ${toolHint(id)}. Connect the account on that plugin's page in Plugins.`
       if (id === 'x' && xApi.currentState().state === 'connecting' && state.connectors?.x?.mode !== 'api' && state.connectors?.x?.mode !== 'oauth') {
         await xApi.refreshProbe({ force: false }).catch(() => {})
       }
@@ -1291,7 +1345,7 @@ export function install(rt) {
   const rowFor = (entry) => {
     if (entry.id === 'x') return xApi.rowFor(entry)
     const saved = state.connectors?.[entry.id]
-    const { state: state_, error } = connectorState(entry.id)
+    const { state: state_, error, officialPlugin } = connectorState(entry.id)
     const connected = hasCredential(entry.id)
     const remote = entry.custom === undefined || entry.custom.url !== undefined
     return {
@@ -1301,12 +1355,13 @@ export function install(rt) {
       about: entry.about,
       auth: entry.auth,
       state: state_,
+      ...(officialPlugin !== undefined ? { officialPlugin } : {}),
       ...(error !== undefined ? { error } : {}),
       account: saved?.account ?? (id => id === 'github' ? saved?.login : undefined)(entry.id) ?? null,
       // Signing in rewrites a row's auth to OAuth, so an added remote server asks about
       // read-only by what it has (an address) rather than by how it signs in; a catalog
-      // entry with no sign-in keeps the switch off.
-      ...(remote && connected && (entry.auth.kind === 'oauth' || entry.auth.kind === 'key' || (entry.custom !== undefined && entry.auth.kind === 'custom')) ? { readOnly: saved?.readOnly === true } : {}),
+      // entry with no sign-in keeps the switch off. The official plugin owns its own account.
+      ...(state_ !== 'official' && remote && connected && (entry.auth.kind === 'oauth' || entry.auth.kind === 'key' || (entry.custom !== undefined && entry.auth.kind === 'custom')) ? { readOnly: saved?.readOnly === true } : {}),
       offFor: saved?.offFor ?? [],
       tools: gateways.gw?.toolCount?.(entry.id) ?? 0,
       ...(entry.custom !== undefined ? { custom: true } : {}),
@@ -1330,6 +1385,9 @@ export function install(rt) {
     async 'connector-connect'(body) {
       const entry = known(body.id)
       if (entry.id === 'github' && options === null) throw new Error('No such connector')
+      await refreshOfficialClaims()
+      const official = officialFor(entry.id)
+      if (official) throw new Error(`${entry.name} is provided by the ${official.plugin}. Connect it on that plugin's page in Plugins.`)
       if (entry.id === 'x') {
         const refInput = typeof body.secretRef === 'string' ? body.secretRef.trim() : typeof body.tokenRef === 'string' ? body.tokenRef.trim() : typeof body.clientSecretRef === 'string' ? body.clientSecretRef.trim() : ''
         const rawBearer = typeof body.bearerToken === 'string' ? body.bearerToken : typeof body.token === 'string' ? body.token : ''
@@ -1407,6 +1465,12 @@ export function install(rt) {
       const entry = known(body.id)
       if (entry.id === 'x') {
         await xApi.retry()
+        return connectorsView()
+      }
+      await refreshOfficialClaims()
+      if (officialFor(entry.id)) {
+        statuses.delete(entry.id)
+        await sync()
         return connectorsView()
       }
       statuses.delete(entry.id)
@@ -1620,6 +1684,7 @@ export function install(rt) {
     return endpoints[endpoint](body ?? {})
   }
 
+  ctx.on?.('loader/volatile-update', () => { void sync() })
   ctx.effect(() => {
     stopped = false
     void rt.load().then(() => rt.loadSecrets()).then(() => sync())
@@ -1646,6 +1711,8 @@ export function install(rt) {
       const prefixes = []
       for (const entry of entries()) {
         if (!offFor(entry.id).includes(botId)) continue
+        // The official plugin's tools share this prefix. A DS Bot off switch must not hide them.
+        if (officialFor(entry.id)) continue
         if (entry.id === 'mail') prefixes.push('mail_')
         else if (entry.id === 'x') prefixes.push(...X_TOOL_NAMES)
         else prefixes.push(`mcp__${entry.id}__`)

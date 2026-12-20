@@ -78805,6 +78805,7 @@ function cliSetupText(setup) {
   return null;
 }
 function statusText2(connector) {
+  if (connector.state === "official") return t("Provided by the {plugin}", { plugin: connector.officialPlugin ?? connector.name });
   if (connector.state === "connecting") {
     if (connector.pending) return t("Waiting for sign-in…");
     return cliSetupText(connector.cli?.setup) ?? t("Connecting…");
@@ -79299,6 +79300,7 @@ function ConnectorRow({ connector, actions, readOnly = false, initialError = nul
   if (pending || form || connector.state === "needs-client") actionsNode = null;
   else if (installingCli) actionsNode = button(t("Cancel"), () => void run2(actions.connectorCancel(connector.id)));
   else if (isDualSetup) actionsNode = on2 ? button(t("Disconnect"), () => void run2(actions.connectorDisconnect(connector.id))) : null;
+  else if (connector.state === "official") actionsNode = null;
   else if (connector.state === "needs-sign-in") actionsNode = [button(t("Sign in again"), signIn), button(t("Disconnect"), () => void run2(actions.connectorDisconnect(connector.id)))];
   else if (connector.state === "error") actionsNode = [button(t("Try again"), connector.auth?.kind === "cli" ? signIn : () => void run2(actions.connectorRetry(connector.id))), button(connector.custom ? t("Remove") : t("Disconnect"), () => void run2(actions.connectorDisconnect(connector.id)))];
   else if (on2) actionsNode = button(connector.custom ? t("Remove") : t("Disconnect"), () => void run2(actions.connectorDisconnect(connector.id)));
@@ -92829,6 +92831,7 @@ function AppIcon({ app, size = 36 }) {
   return (0, import_react79.createElement)("span", { className: "bt-app-icon", style: { width: size, height: size } }, (0, import_react79.createElement)(ConnectorMark, { connector: app }));
 }
 function tileStatus(app) {
+  if (app.state === "official") return t("Provided by the {plugin}", { plugin: app.officialPlugin ?? app.name });
   if (app.state === "ready") return app.account ?? null;
   if (app.state === "connecting") {
     if (app.pending) return t("Waiting for sign-in…");
@@ -93015,7 +93018,7 @@ function ConnectorsPage({ roster, actions }) {
     account: accounts.length === 1 ? accounts[0].address : accounts.length > 1 ? t("{count} accounts", { count: accounts.length }) : null
   };
   const apps = [mailbox, ...(data.connectors ?? []).filter((c) => c.id !== "mail")];
-  const connected = apps.filter((app) => app.state !== "off" || app.pending);
+  const connected = apps.filter((app) => app.state !== "off" && app.state !== "official" || app.pending);
   const marks2 = [...accounts.map((account) => ({ id: `mail-${account.provider}`, name: account.address })), ...connected.filter((app) => app.id !== "mail")];
   const count = accounts.length + connected.filter((app) => app.id !== "mail").length;
   const open = (id, initialError = null) => enterView({ app: id, ...typeof initialError === "string" && initialError !== "" ? { initialError } : {} });
@@ -93046,7 +93049,7 @@ function ConnectorsPage({ roster, actions }) {
       Subview,
       { title: shown.name, onBack: back, rootRef },
       (0, import_react79.createElement)("div", { className: "bt-set-card bt-connectors-card bt-app-detail" }, (0, import_react79.createElement)(ConnectorRow, { connector: shown, actions, readOnly, initialError: view.initialError ?? null })),
-      shown.about && shown.state !== "off" ? (0, import_react79.createElement)("p", { className: "bt-app-about" }, t(shown.about)) : null
+      shown.state === "official" ? (0, import_react79.createElement)("p", { className: "bt-app-about" }, t("Sign in on the {plugin} page in Plugins. DS Bot leaves this service to that plugin.", { plugin: shown.officialPlugin ?? shown.name })) : shown.about && shown.state !== "off" ? (0, import_react79.createElement)("p", { className: "bt-app-about" }, t(shown.about)) : null
     );
   }
   if (view === "connected") {

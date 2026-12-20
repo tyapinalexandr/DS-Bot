@@ -21,6 +21,13 @@ export const GITHUB_CLIENT_ID = process.env.DS_BOT_GITHUB_OAUTH_CLIENT_ID ?? 'Ov
 
 const oauth = (url, clientSetup) => ({ remote: { url }, auth: { kind: 'oauth', ...(clientSetup ? { clientSetup } : {}) } })
 
+// These catalog ids are also the MCP server name of an official DSH plugin.
+// While that plugin is on, DS Bot must not mount a second client on the same name.
+export const OFFICIAL_MCP_PLUGINS = {
+  notion: { packageName: '@deepseek-ai/dsh-notion', plugin: 'Notion plugin' },
+  linear: { packageName: '@deepseek-ai/dsh-linear', plugin: 'Linear plugin' },
+}
+
 export const CATALOG = [
   {
     id: 'github', name: 'GitHub', category: 'dev',

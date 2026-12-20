@@ -14,6 +14,8 @@ Keep credentials out of definitions. In MCP env or headers use the saved-secret 
 
 Open **Settings → Connectors** to connect accounts or add a custom server. Bot details have **Connectors** controls for each Bot. `list_connectors` shows the catalog, connection status and availability to you. `request_connector` asks the user to connect a service with a card in your own chat; it is not a group-chat sign-in tool. Wait for the user's result instead of retrying. User sign-in and per-Bot access controls are not bypassed by Main Bot rights.
 
+Notion and Linear stay in that catalog. When the official DSH Notion plugin or Linear plugin is enabled, DS Bot does not connect them itself: the row says which plugin provides the service, and a model Bot uses that plugin's tools (`mcp__notion__*` or `mcp__linear__*`). Ask the user to connect the account on that plugin's page in Plugins. Do not ask them to connect the DS Bot connector for the same service while the plugin is on.
+
 Connected remote servers can have **Read-only** enabled. It exposes only tools marked read-only by the server. Unmarked tools count as writes. Default mailbox sends need user confirmation; configured send rules may allow direct sending, but private Bots still require confirmation. Check the current tool catalog for service-specific and mail tools: these depend on connected accounts.
 
 ## Secrets

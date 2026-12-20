@@ -38,6 +38,7 @@ function AppIcon({ app, size = 36 }) {
 }
 
 function tileStatus(app) {
+  if (app.state === 'official') return t('Provided by the {plugin}', { plugin: app.officialPlugin ?? app.name })
   if (app.state === 'ready') return app.account ?? null
   if (app.state === 'connecting') {
     if (app.pending) return t('Waiting for sign-in…')
@@ -203,7 +204,7 @@ export function ConnectorsPage({ roster, actions }) {
     account: accounts.length === 1 ? accounts[0].address : accounts.length > 1 ? t('{count} accounts', { count: accounts.length }) : null,
   }
   const apps = [mailbox, ...(data.connectors ?? []).filter(c => c.id !== 'mail')]
-  const connected = apps.filter(app => app.state !== 'off' || app.pending)
+  const connected = apps.filter(app => (app.state !== 'off' && app.state !== 'official') || app.pending)
   const marks = [...accounts.map(account => ({ id: `mail-${account.provider}`, name: account.address })), ...connected.filter(app => app.id !== 'mail')]
   const count = accounts.length + connected.filter(app => app.id !== 'mail').length
   const open = (id, initialError = null) => enterView({ app: id, ...(typeof initialError === 'string' && initialError !== '' ? { initialError } : {}) })
@@ -226,7 +227,9 @@ export function ConnectorsPage({ roster, actions }) {
   if (shown) {
     return h(Subview, { title: shown.name, onBack: back, rootRef },
       h('div', { className: 'bt-set-card bt-connectors-card bt-app-detail' }, h(ConnectorRow, { connector: shown, actions, readOnly, initialError: view.initialError ?? null })),
-      shown.about && shown.state !== 'off' ? h('p', { className: 'bt-app-about' }, t(shown.about)) : null)
+      shown.state === 'official'
+        ? h('p', { className: 'bt-app-about' }, t('Sign in on the {plugin} page in Plugins. DS Bot leaves this service to that plugin.', { plugin: shown.officialPlugin ?? shown.name }))
+        : shown.about && shown.state !== 'off' ? h('p', { className: 'bt-app-about' }, t(shown.about)) : null)
   }
   if (view === 'connected') {
     const rows = connected.filter(app => app.id !== 'mail')

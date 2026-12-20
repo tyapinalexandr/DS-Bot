@@ -44,6 +44,7 @@ export function cliSetupText(setup) {
 }
 
 function statusText(connector) {
+  if (connector.state === 'official') return t('Provided by the {plugin}', { plugin: connector.officialPlugin ?? connector.name })
   if (connector.state === 'connecting') {
     if (connector.pending) return t('Waiting for sign-in…')
     return cliSetupText(connector.cli?.setup) ?? t('Connecting…')
@@ -467,6 +468,7 @@ export function ConnectorRow({ connector, actions, readOnly = false, initialErro
   if (pending || form || connector.state === 'needs-client') actionsNode = null
   else if (installingCli) actionsNode = button(t('Cancel'), () => void run(actions.connectorCancel(connector.id)))
   else if (isDualSetup) actionsNode = on ? button(t('Disconnect'), () => void run(actions.connectorDisconnect(connector.id))) : null
+  else if (connector.state === 'official') actionsNode = null
   else if (connector.state === 'needs-sign-in') actionsNode = [button(t('Sign in again'), signIn), button(t('Disconnect'), () => void run(actions.connectorDisconnect(connector.id)))]
   else if (connector.state === 'error') actionsNode = [button(t('Try again'), connector.auth?.kind === 'cli' ? signIn : () => void run(actions.connectorRetry(connector.id))), button(connector.custom ? t('Remove') : t('Disconnect'), () => void run(actions.connectorDisconnect(connector.id)))]
   else if (on) actionsNode = button(connector.custom ? t('Remove') : t('Disconnect'), () => void run(actions.connectorDisconnect(connector.id)))
