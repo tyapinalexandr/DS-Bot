@@ -1,6 +1,6 @@
 # DS Bot desktop app
 
-Standalone Electron desktop app for Windows, macOS, and Linux. It bundles a pinned DeepSeek Harness (`0.2.2-rc.5`) and `ds-bot`, boots its own profile `ds-bot` via `@deepseek-ai/dsh/profile-boot`, keeps data in its own `DSH_HOME` (never writing to `~/.dsh`), and loads DS Bot's own frontend (`ui/dist`) served same-origin by the pure-host `dsbot-engine` (`engine/`).
+Standalone Electron desktop app for Windows, macOS, and Linux. It bundles a pinned DeepSeek Harness (`0.4.0-rc.1`) and `ds-bot`, boots its own profile `ds-bot` via `@deepseek-ai/dsh/profile-boot`, keeps data in its own `DSH_HOME` (never writing to `~/.dsh`), and loads DS Bot's own frontend (`ui/dist`) served same-origin by the pure-host `dsbot-engine` (`engine/`).
 
 Designs: [desktop app](../docs/plans/2026-10-16-desktop-app.md) · [own frontend](../docs/plans/2026-11-21-own-frontend.md).
 
@@ -16,7 +16,7 @@ npm start                               # runs prestart (vite build → ui/dist)
 - Unset `ELECTRON_RUN_AS_NODE` before `npm start` (some Electron-based editor terminals set it, which makes Electron run as plain Node).
 - On macOS, unpackaged runs with an isolated `DS_BOT_SHELL_DATA` automatically pass `--use-mock-keychain` so they never prompt against or overwrite an installed `DS Bot.app`'s login keychain entry (ChatGPT sign-in fails closed under mock keychain).
 - `npm run runtime` downloads the bundled Python/Office + standalone Node runtime into `build/runtime` (required before `npm start` on Linux so Host runs outside Electron's libvips; optional for source runs on macOS/Windows; prepared automatically during packaging by `beforePack`).
-- `.npmrc` sets `install-links=true` so `ds-bot` is copied from `../ds-bot`—re-run `npm ci` (or sync `node_modules/ds-bot`) after changing `ds-bot/`. `package.json` `overrides` pin Cordis `4.1.0` and `@deepseek-ai/dsh-*` packages to `0.2.2-rc.5`.
+- `.npmrc` sets `install-links=true` so `ds-bot` is copied from `../ds-bot`—re-run `npm ci` (or sync `node_modules/ds-bot`) after changing `ds-bot/`. `package.json` `overrides` pin Cordis `4.3.0` and `@deepseek-ai/dsh-*` packages to `0.4.0-rc.1`.
 
 ### Environment variables
 
@@ -27,17 +27,30 @@ npm start                               # runs prestart (vite build → ui/dist)
 | `DS_BOT_SHELL_DATA` | Shell data (window bounds, Chromium storage, Bot browser logins, `locations.json`) | Electron `userData` (`%APPDATA%\DS Bot` / `~/Library/Application Support/DS Bot`) |
 | `DS_BOT_UPDATE_URL` | Override update feed URL (Windows/AppImage: folder with `latest*.yml` + installer; macOS/deb: GitHub-releases-shaped JSON list). With `DS_BOT_HOME`, updates only check when this is set | Latest GitHub release |
 
-### Run from source (Windows)
+### Run from source
 
-From the repository root in PowerShell (Node `22.19+` and npm):
+From the repository root, with Node.js `24.22.3+` or `26.13.1+` and npm installed:
 
-```powershell
-.\start.ps1                        # builds ds-bot, installs changed deps, launches desktop app
-.\start.ps1 -DataRoot <folder>     # custom data/workspace/shell root (default .ds-bot-local/)
-.\start.ps1 -PrepareOnly           # install & build without opening a window
-```
+| Platform | How to start |
+|---|---|
+| Windows | Double-click `start.cmd`, or in PowerShell run `.\start.ps1` (old flags keep working: `-DataRoot`, `-PrepareOnly`, `-Dev`) |
+| macOS | Double-click `start.command` in Finder |
+| Linux | `./start.sh` |
+| Any platform, terminal | `node scripts/start.mjs` |
 
-Use `pwsh -NoProfile -ExecutionPolicy Bypass -File .\start.ps1` if execution policy blocks scripts. Data persists in `.ds-bot-local/{data,workspace,shell}` and never touches `~/.dsh` or an installed app.
+All wrappers forward to `scripts/start.mjs`. The launcher builds the plugin, installs dependencies when they change, refreshes the app's copies of the plugin and the engine when their sources change, and starts the desktop app. The first run downloads dependencies and Electron; later runs reuse them. Configure real model providers in the app's Settings.
+
+Options: `--data-root <folder>` uses a different data root (relative paths are resolved against the repository root); `--prepare-only` installs and builds without opening a window; `--dev` turns on watch mode (see below); `--help` lists them. In `start.ps1` these are `-DataRoot`, `-PrepareOnly` and `-Dev`. On Linux the launcher runs `npm run runtime` automatically before starting, since the Host needs that payload there; on Windows and macOS it stays optional. If script execution is blocked in PowerShell, use `pwsh -NoProfile -ExecutionPolicy Bypass -File .\start.ps1`; this applies only to that process.
+
+Data persists across starts under the gitignored `.ds-bot-local/` in the repository: `data/` holds profiles, model settings, credentials, Bots and chats; `workspace` holds the Bots' files; `shell/` holds window and browser storage. The launcher always uses `data/`, `workspace` and `shell/` inside the data root. It does not clear these folders, use the installed app's data, use the user's `~/.dsh`, or import another team's data. Back up this directory before removing the checkout. Close the app before updating dependencies or launching changed source.
+
+The app installs the local packages `ds-bot` and `dsbot-engine` (from `app/engine`) as copies of their files. When only their files change, the launcher syncs the changed copy into `app/node_modules` instead of running `npm ci`; when a manifest or lock file changes, it installs again.
+
+`--dev` keeps the launcher in front of the app:
+
+- Edits under `app/ui/src` or `ds-bot/src/client` rebuild the window bundle on save; press Ctrl+R in the DS Bot window to load it. A failed rebuild logs the error and keeps watching.
+- Edits to Host code (`ds-bot/src/host`, `ds-bot/src/shared`, `ds-bot/src/deep-view`, `ds-bot/src/office`, the plugin entry files, `app/src`, `app/engine`) are not synced while the app runs. Quit DS Bot from the tray, and the launcher rebuilds the plugin, syncs the copies and reopens the app.
+- Ctrl+C in the terminal stops the launcher and the app.
 
 ## Profile, first start & import
 

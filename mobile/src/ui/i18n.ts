@@ -16,9 +16,12 @@ const ZH = DESKTOP_ZH as Record<string, string>
 const RU = DESKTOP_RU as Record<string, string>
 const LOCAL_AGENT_HOST_ZH = DESKTOP_LOCAL_AGENT_HOST_ERRORS as unknown as readonly (readonly [RegExp, string])[]
 // Words the desktop uses in another sense (its "New" badge, "Light" motion, the
-// browser's "Back", the "Not parsed" meaning of "Unknown", OAuth "Verified");
+// browser's "Back", the "Not parsed" meaning of "Unknown", OAuth "Verified", the
+// "Files" tree, an "Active" run, a "Blocked" task, a "Month" to
+// pick, "Steps" to follow, the "System" itself, "Private" as a topic, a run's "Status");
 // the phone's own meaning wins for these.
-const MOBILE_SENSE = new Set(['New', 'Light', 'Back', 'Unknown', 'Verified'])
+const MOBILE_SENSE = new Set(['New', 'Light', 'Back', 'Unknown', 'Verified',
+  'Files', 'Active', 'Blocked', 'Month', 'Steps', 'System', 'Private', 'Status'])
 
 const MOBILE_ZH: Record<string, string> = {
   'queued': '排队中',
@@ -28,6 +31,7 @@ const MOBILE_ZH: Record<string, string> = {
   "This is the phone app's code. In Settings → Phone on the computer, use Open in a browser or Copy browser link.": '这是手机 App 的配对码。请在电脑的设置 → 手机中选择“在浏览器中打开”或“复制浏览器链接”。',
   'This is a browser pairing link. In Settings → Phone on the computer, scan the QR code to pair the phone app.': '这是浏览器配对链接。请在电脑的设置 → 手机中扫描二维码以配对手机 App。',
   'Not available from a browser. Use the phone app or the computer.': '浏览器不支持此操作。请使用手机 App 或电脑。',
+  'Start a new part in a group chat from the computer.': '群聊换段请在电脑上操作。',
   'This is not a DS Bot pairing code.': '这不是 DS Bot 配对码。',
   'DS Bot is open in another tab': 'DS Bot 已在另一个标签页中打开',
   'This browser cannot keep a single DS Bot tab active. Use a browser with Web Locks over HTTPS or localhost.': '此浏览器无法确保只有一个 DS Bot 标签页处于活动状态。请使用支持 Web Locks 的浏览器，并通过 HTTPS 或 localhost 访问。',
@@ -71,7 +75,13 @@ const MOBILE_ZH: Record<string, string> = {
   '{nodes} nodes · {edges} edges': '{nodes} 个节点 · {edges} 条连线',
   '{count} curves': '{count} 条曲线',
   '{count} locations': '{count} 个地点',
+  'Use wss:// for the Server. On Android, ws:// is only for private, IPv4 link-local, or loopback addresses on trusted networks.': '请使用 wss:// 连接服务器。在 Android 上，ws:// 仅适用于可信网络中的私有 IP、IPv4 链路本地地址或回环地址。',
   "Could not reach the Server. Check the network. If the computer's Server address changed, pair again under Computers.": '连不上服务器。请检查网络；如果电脑的服务器地址改了，在「电脑」里重新配对。',
+  'The relay server is busy right now due to high traffic. Please try again later.': '中转服务器当前资源紧张，请稍后再试。',
+  'The relay server is currently at capacity. Please try again later.': '中转服务器当前负载已满，请稍后再试。',
+  'The computer has too many remote connections right now. Please try again shortly.': '电脑当前远控连接过多，请稍后再试。',
+  'The relay connection was interrupted by heavy traffic. Please try again shortly.': '中转服务器流量紧张或网络拥塞，连接已中断，请稍后再试。',
+  'Too many calls at once.': '同时请求过多，请稍后再试。',
   'Update DS Bot on the computer to use this phone.': '请先更新电脑上的 DS Bot，再用这台手机。',
   'Open team list': '打开团队列表', 'Close team list': '关闭团队列表', 'Pairing link': '配对链接',
   'Forget this computer': '忘记这台电脑',
@@ -95,6 +105,11 @@ const MOBILE_ZH: Record<string, string> = {
   'stopped': '停下了',
   'Details': '详情',
   'Edit Bot': '编辑 Bot',
+  'Yesterday': '昨天',
+  'Add instructions in Bot settings': '在 Bot 设置里写下它的职责', 'This image cannot be saved or shared': '这张图片无法保存或分享',
+  'Records': '记录', 'Summary': '概要', 'Value': '值', 'Provider': '服务商', 'Edit memory': '编辑记忆', 'Add to memory': '添加记忆',
+  'DS Bot account': 'DS Bot 账号',
+  'Close side chat': '关闭旁聊',
   'Group settings': '群设置',
   'Bot': 'Bot',
   'Main Bot': '主 Bot',
@@ -104,7 +119,6 @@ const MOBILE_ZH: Record<string, string> = {
   'Folder': '文件夹',
   'More': '更多',
   'Memory': '记忆',
-  'Schedules': '定时任务',
   'Usage': '用量',
   'Actions': '操作',
   'Duplicate': '复制',
@@ -120,7 +134,7 @@ const MOBILE_ZH: Record<string, string> = {
   'Character color': '颜色',
   'Instructions': '指令',
   'What this Bot does': '这个 Bot 做什么',
-  'What this Bot is responsible for…': '这个 Bot 负责什么…',
+  'What this Bot is for…': '这个 Bot 是做什么的…',
   'Privacy': '隐私',
   'Private': '私有',
   'Other Bots cannot read its folder, memory or chats, and you approve what it shares with them.': '其他 Bot 看不到它的文件夹、记忆和聊天，它分享出去的内容都要经过你批准。',
@@ -154,6 +168,7 @@ const MOBILE_ZH: Record<string, string> = {
   'This file is too large to preview': '文件太大，无法预览',
   'Save {name}': '保存 {name}',
   'Saving to the device is not available on this phone': '这台手机还不能保存到本机',
+  'Not saved': '没有保存',
   'Could not save this file': '保存这个文件失败',
   'Share': '分享', 'Sharing…': '正在分享…', 'Could not share this photo': '分享这张图片失败',
   'Save to gallery': '保存到相册', 'Saving…': '正在保存…', 'Saved to the gallery': '已保存到相册',
@@ -363,6 +378,7 @@ const MOBILE_ZH: Record<string, string> = {
   'Account': '账号',
   'Zhihu': '知乎',
   'Sign in': '登录',
+  'Remote MCP unavailable': '暂不支持远程连接',
   'Sign in required': '需要登录',
   'Signed in': '已登录',
   'Sign out': '退出登录',
@@ -597,6 +613,7 @@ export function clockLabel(time: number, now = Date.now()): string {
   const days = daysBefore(time, now)
   if (days === 0) return t('Today {time}', { time: clock(time) })
   if (days === 1) return t('Yesterday {time}', { time: clock(time) })
+  if (days === -1) return t('Tomorrow {time}', { time: clock(time) })
   const d = new Date(time)
   const lang = activeLang()
   if (lang === 'zh') {
@@ -609,5 +626,15 @@ export function clockLabel(time: number, now = Date.now()): string {
   }
   const year = d.getFullYear() === new Date(now).getFullYear() ? '' : `, ${d.getFullYear()}`
   return `${WEEK_EN[d.getDay()]}, ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}${year} ${clock(time)}`
+}
+// A chat list's stamp: the hour today, then the day, then the date.
+export function rowClock(time: number, now = Date.now()): string {
+  const days = daysBefore(time, now)
+  if (days <= 0) return clock(time)
+  if (days === 1) return t('Yesterday')
+  const d = new Date(time)
+  if (days < 7) return (isZh() ? WEEK_ZH : WEEK_EN)[d.getDay()]
+  if (d.getFullYear() !== new Date(now).getFullYear()) return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`
+  return isZh() ? `${d.getMonth() + 1}月${d.getDate()}日` : `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`
 }
 export const messageClock = (time: number, now = Date.now()) => (daysBefore(time, now) === 0 ? clock(time) : clockLabel(time, now))

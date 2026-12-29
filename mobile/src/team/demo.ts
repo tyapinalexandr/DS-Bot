@@ -16,7 +16,7 @@ export const DEMO_HELLO = { api: 1, min: 1, capabilities: ['state', 'state-avata
 
 const presetsOf = (state: TeamState) => state.permissions?.options?.map(option => option.value)
 
-export function demoLink() {
+export function useDemoLink() {
   const data = useMemo(demoData, [])
   const [, setTick] = useState(0)
   const stateRef = useRef(data.state)
@@ -56,6 +56,8 @@ const call = useMemo(() => async (endpoint: string, payload: unknown = {}): Prom
     const sessionOf = (id: string) => bots.find(bot => bot.id === id)?.sessionId ?? id
     const chatOf = (id: string) => chatsRef.current[id] ?? chatsRef.current[bots.find(bot => bot.sessionId === id)?.id ?? '']
     const touch = () => { state.revision += 1; bump() }
+    // What was just made has an empty chat; without one the app takes it for gone.
+    const startChat = (id: string) => { chatsRef.current[id] = [{ sessionId: `s-${id}`, items: [], cursor: null }] }
 
     switch (endpoint) {
       case 'secret-set':
@@ -259,6 +261,26 @@ const call = useMemo(() => async (endpoint: string, payload: unknown = {}): Prom
         const page = pages[part] ?? { sessionId: pages[0].sessionId, items: [], cursor: null }
         return { sessionId: pages[0].sessionId, items: page.items, cursor: page.cursor }
       }
+      case 'new-part': {
+        const bot = state.bots.find(entry => entry.id === String(body.botId ?? ''))
+        if (bot === undefined) throw Object.assign(new Error('Unknown Bot'), { code: 'bot/not-found' })
+        if (state.work?.bots?.[bot.id] !== undefined) throw new Error('Wait for the current turn to finish before starting a new part')
+        const sessionId = `s-${bot.id}-${Math.random().toString(36).slice(2, 8)}`
+        const earlier = chatsRef.current[bot.id] ?? []
+        // The new part goes on top; earlier parts stay readable through Load earlier.
+        chatsRef.current[bot.id] = [
+          { sessionId, items: [], cursor: earlier.length > 0 ? { part: 1 } : null },
+          ...earlier.map(page => ({ ...page, cursor: page.cursor === null ? null : { ...page.cursor, part: page.cursor.part + 1 } })),
+        ]
+        if (bot.sessionId !== undefined) bot.parts = [...(bot.parts ?? []), bot.sessionId]
+        bot.sessionId = sessionId
+        bot.preview = undefined
+        bot.lastAt = Date.now()
+        delete bot.blocked
+        state.revision += 1
+        touch()
+        return { ok: true, sessionId }
+      }
       case 'send': {
         const id = String(body.sessionId ?? '')
         const pages = chatOf(id) ?? chatsRef.current[id]
@@ -354,7 +376,8 @@ const call = useMemo(() => async (endpoint: string, payload: unknown = {}): Prom
       }
       case 'create-bot': {
         const id = `b-${Math.random().toString(36).slice(2, 8)}`
-        state.bots.push({ id, name: String(body.name ?? 'New Bot'), color: body.color as string | undefined, avatar: body.avatar as { shape?: string; image?: string } | undefined, model: body.model as string | undefined, sessionId: `s-${id}`, createdAt: Date.now() })
+        state.bots = [...state.bots, { id, name: String(body.name ?? 'New Bot'), color: body.color as string | undefined, avatar: body.avatar as { shape?: string; image?: string } | undefined, model: body.model as string | undefined, sessionId: `s-${id}`, createdAt: Date.now() }]
+        startChat(id)
         state.revision += 1; touch()
         return { id }
       }
@@ -363,7 +386,8 @@ const call = useMemo(() => async (endpoint: string, payload: unknown = {}): Prom
         if (bot === undefined) throw Object.assign(new Error('Unknown Bot'), { code: 'bot/not-found' })
         const id = `b-${Math.random().toString(36).slice(2, 8)}`
         const copy = { ...bot, id, name: `${bot.name} (copy)`, sessionId: `s-${id}`, createdAt: Date.now() }
-        state.bots.push(copy)
+        state.bots = [...state.bots, copy]
+        startChat(id)
         state.revision += 1; touch()
         return { id }
       }
@@ -392,6 +416,7 @@ const call = useMemo(() => async (endpoint: string, payload: unknown = {}): Prom
         const members = (Array.isArray(body.members) ? body.members : []).map(String)
         const name = members.map(id => state.bots.find(b => b.id === id)?.name).filter(Boolean).join(', ') || 'New group'
         state.rooms = [...(state.rooms ?? []), { id, name, members, createdAt: Date.now() }]
+        startChat(id)
         state.revision += 1; touch()
         return { id }
       }
@@ -415,12 +440,6 @@ const call = useMemo(() => async (endpoint: string, payload: unknown = {}): Prom
       case 'local-agent-models': {
         const route = String(body.route ?? '')
         return (state.models ?? []).filter(m => m.ref.startsWith(`${route}/`))
-      }
-      case 'new-part': {
-        const bot = state.bots.find(b => b.id === String(body.botId ?? ''))
-        if (bot !== undefined) delete bot.blocked
-        state.revision += 1; touch()
-        return { ok: true }
       }
       case 'efforts': {
         const ref = String(body.ref ?? '')
@@ -509,7 +528,7 @@ const call = useMemo(() => async (endpoint: string, payload: unknown = {}): Prom
       case 'update-check': return { update: { phase: 'current', latest: '0.1.2', available: false, checkedAt: Date.now() - 3600e3, source: 'registry' }, dsh: { phase: 'installed', installed: '0.0.1', available: false } }
       case 'update-install': case 'dsh-update-install': return { ok: true }
       case 'diagnostics': return { size: 48200, entries: 214, last: 'Turn 96 on Coder failed once and retried.' }
-      case 'diagnostics-log': return { lines: ['12:00 Chief ran 3 tools', '12:01 Coder failed once and retried', '12:02 Writer posted a draft', '12:03 Researcher finished a compare'] }
+      case 'diagnostics-log': return ['12:00 Chief ran 3 tools', '12:01 Coder failed once and retried', '12:02 Writer posted a draft', '12:03 Researcher finished a compare'].join('\n')
       case 'diagnostics-clear': return { ok: true }
       case 'avatar-library': return { entries: [], done: true }
       case 'avatar-import': return { ok: true }

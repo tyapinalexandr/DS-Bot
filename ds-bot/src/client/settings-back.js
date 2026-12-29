@@ -16,7 +16,7 @@ export function settingsBackTarget(settings) {
   const id = typeof settings?.id === 'string' && settings.id !== '' ? settings.id : null
   const resolved = GROUP_ALIASES[page] ?? page
   if (id !== null && enginePlugins(page === 'dsh' ? page : resolved, id)) return { page: 'plugins', id: null }
-  if (id !== null && (resolved === 'bots' || resolved === 'groups' || resolved === 'usage' || (resolved === 'models' && providerRoute(id)))) {
+  if (id !== null && (resolved === 'bots' || resolved === 'groups' || resolved === 'usage' || resolved === 'connectors' || (resolved === 'models' && providerRoute(id)))) {
     return { page: resolved, id: null }
   }
   if (resolved === 'overview') return { close: true }

@@ -9,6 +9,7 @@ test('settings back leaves a page for the overview, a nested page for its parent
   assert.deepEqual(settingsBackTarget({ page: 'bots', id: 'bot-1' }), { page: 'bots', id: null })
   assert.deepEqual(settingsBackTarget({ page: 'bots', id: 'new' }), { page: 'bots', id: null })
   assert.deepEqual(settingsBackTarget({ page: 'groups', id: 'room-1' }), { page: 'groups', id: null })
+  assert.deepEqual(settingsBackTarget({ page: 'connectors', id: 'app:github' }), { page: 'connectors', id: null })
   assert.deepEqual(settingsBackTarget({ page: 'usage', id: 'bot-1' }), { page: 'usage', id: null })
   assert.deepEqual(settingsBackTarget({ page: 'models', id: 'provider:grok' }), { page: 'models', id: null })
   assert.deepEqual(settingsBackTarget({ page: 'plugins', id: 'dsh' }), { page: 'plugins', id: null })
