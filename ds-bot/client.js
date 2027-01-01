@@ -98132,6 +98132,20 @@ function TeamSidebar(props) {
       window.removeEventListener("pointerdown", onDown);
     };
   }, [mode]);
+  (0, import_react80.useEffect)(() => {
+    if (typeof document === "undefined") return void 0;
+    const onBotList = (event) => {
+      const open = event?.detail?.open === true;
+      if (open) {
+        actions.setSidebarPref?.("open");
+        actions.setLeftDrawer?.(true);
+        return;
+      }
+      actions.setLeftDrawer?.(false);
+    };
+    document.addEventListener("ds-bot:bot-list", onBotList);
+    return () => document.removeEventListener("ds-bot:bot-list", onBotList);
+  }, [actions]);
   const leftDrawerRef = (0, import_react80.useRef)(leftDrawer);
   leftDrawerRef.current = leftDrawer;
   const rowActions = (0, import_react80.useMemo)(() => {

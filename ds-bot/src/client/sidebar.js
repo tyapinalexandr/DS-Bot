@@ -1556,6 +1556,23 @@ export function TeamSidebar(props) {
     return () => { window.removeEventListener('pointerdown', onDown) }
   }, [mode])
 
+  // Phone swipes belong to the Bot list. The shell drawer is empty in Bot mode,
+  // so a gesture plugin asks for this list instead of opening that drawer.
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined
+    const onBotList = (event) => {
+      const open = event?.detail?.open === true
+      if (open) {
+        actions.setSidebarPref?.('open')
+        actions.setLeftDrawer?.(true)
+        return
+      }
+      actions.setLeftDrawer?.(false)
+    }
+    document.addEventListener('ds-bot:bot-list', onBotList)
+    return () => document.removeEventListener('ds-bot:bot-list', onBotList)
+  }, [actions])
+
   const leftDrawerRef = useRef(leftDrawer)
   leftDrawerRef.current = leftDrawer
   const rowActions = useMemo(() => {
