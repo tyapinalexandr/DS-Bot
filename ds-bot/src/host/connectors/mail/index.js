@@ -210,7 +210,7 @@ export function install(rt, host) {
   }
 
   const googleClient = () => googleDesktopClient(rt.home)
-  const googleReady = () => Boolean(googleClient().id)
+  const googleReady = () => Boolean(googleClient().id && googleClient().secret)
 
   async function openImap(account, password, expectedGen, signal) {
     if (disposed) throw new Error('Mail connector is closed')
@@ -1785,9 +1785,10 @@ export function install(rt, host) {
     const client = googleClient()
     const tokens = await exchange(pending.discovery, { client_id: client.id, client_secret: client.secret }, { code, codeVerifier: pending.codeVerifier, redirectUri: pending.redirectUri, iss: url?.searchParams.get('iss') ?? undefined }, { fetch: rt.config.mail?.fetch })
     if (disposed) throw new Error('Mail connector is closed')
-    // Account consent alone does not establish that the project and token can
-    // use Gmail. Read the actual mailbox profile before storing any tokens.
-    const email = await googleMailbox(tokens.access_token)
+    // Fail closed: require Google userinfo to verify which mailbox was actually authorized.
+    // Falling back to the unverified form address would let tokens for account B overwrite
+    // account A's credentials and active session whenever userinfo fails or omits email.
+    const email = await googleEmail(tokens.access_token)
     if (disposed) throw new Error('Mail connector is closed')
     await updateCredentials(credentialKeyOf(email), async () => {
       // Read the existing row and pick the id inside the serialization: a concurrent
@@ -1812,19 +1813,25 @@ export function install(rt, host) {
     syncTools()
     await tellBots()
   }
-  async function googleMailbox(token) {
-    const response = await (rt.config.mail?.fetch ?? fetch)('https://gmail.googleapis.com/gmail/v1/users/me/profile', {
+  async function googleEmail(token) {
+    if (typeof token !== 'string' || token.trim() === '') {
+      throw new Error('Google did not say which account this is')
+    }
+    const response = await (rt.config.mail?.fetch ?? fetch)('https://openidconnect.googleapis.com/v1/userinfo', {
       headers: { Authorization: `Bearer ${token}` },
-      redirect: 'error',
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.any([AbortSignal.timeout(20_000), disposeController.signal]),
     })
     if (!response.ok) {
       await response.body?.cancel?.().catch(() => {})
-      throw new Error(`Gmail API answered ${response.status}. Check that the Gmail API is enabled and allowed for this Google account.`)
+      throw new Error(`Google userinfo answered ${response.status}`)
     }
-    const body = await response.json().catch(() => ({}))
-    if (typeof body.emailAddress !== 'string' || body.emailAddress.trim() === '') throw new Error('Gmail did not say which mailbox this is')
-    return body.emailAddress.trim().toLowerCase()
+    const body = await response.json().catch(() => null)
+    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Google did not say which account this is')
+    if (body.email_verified === false || body.verified_email === false) {
+      throw new Error('Google did not say which account this is')
+    }
+    return email
   }
 
   const mailView = () => ({

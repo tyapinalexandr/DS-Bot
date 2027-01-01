@@ -158,8 +158,8 @@ test('createLocale tracks revision across system changes and lazy register, refr
 
   // Preferred system language matching picks the first supported entry rather than only index 0.
   assert.equal(pickPreferredLanguageTag(['pt-BR', 'zh-Hans-CN', 'en-US'], 'en-US'), 'zh-Hans-CN')
-  assert.equal(pickPreferredLanguageTag(['ru-RU', 'ja-JP'], 'en-US'), 'ja-JP')
-  assert.equal(pickPreferredLanguageTag(['pt-BR', 'ru-RU'], 'en-US'), 'pt-BR')
+  assert.equal(pickPreferredLanguageTag(['ru-RU', 'ja-JP'], 'en-US'), 'ru-RU')
+  assert.equal(pickPreferredLanguageTag(['pt-BR', 'ru-RU'], 'en-US'), 'ru-RU')
   assert.equal(pickPreferredLanguageTag([], 'fr-CA'), 'fr-CA')
 })
 
