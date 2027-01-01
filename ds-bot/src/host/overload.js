@@ -319,6 +319,10 @@ const CONTEXT_OVERFLOW_PATTERNS = [
   /\btoo\s+many\s+(?:input|prompt|context)\s+tokens\b/i,
   /\b(?:context|prompt|input)\s+token\s+limit\s+exceeded\b/i,
   /\breduce\s+the\s+length\s+of\s+the\s+messages\b/i,
+  // Cursor reports a full window as "Conversation Too Long" / "no longer fits in the
+  // model's context window", often under the generic CURSOR_RUN_FAILED code.
+  /\bconversation\s+too\s+long\b/i,
+  /\bno longer fits in (?:the )?model(?:'s)? context window\b/i,
   new RegExp(String.raw`\b(?:accepts?|allows?|supports?)\s+(?:at\s+most|up\s+to)\s+[\d,]+\s+(?:combined|total)\s+${COMBINED_IO_PAIR}\s+tokens?\b`, 'i'),
   new RegExp(String.raw`${COMBINED_IO_TOKENS_SOURCE}[^.\n;]{0,60}\b(?:exceed(?:s|ed)?|overflow(?:s|ed)?|limit|maximum|max|cap|at\s+most|up\s+to)\b`, 'i'),
   new RegExp(String.raw`\b(?:limit|maximum|max|cap)\s*(?:is|of|:|=)\s*[\d,]+\s+(?:combined|total)\s+${COMBINED_IO_PAIR}\s+tokens?\b`, 'i'),
@@ -687,6 +691,12 @@ export function normalizeFailureCode(error) {
   if (rawCode === 'LOCAL_AGENT_ERROR') {
     if (isOverloadFailure(error)) return 'LOCAL_AGENT_BUSY'
     if (localAgentContentBlocked(error, raw)) return INPUT_CONTENT_BLOCKED
+  }
+  // cursor-dsh-provider used to surface every Cursor run error as CURSOR_RUN_FAILED,
+  // including a full context window. Keep recognising that shape so overflow recovery
+  // still runs if an older provider build is installed.
+  if (rawCode === 'CURSOR_RUN_FAILED' && status !== 429 && isContextOverflowMessage(raw)) {
+    return 'CONTEXT_WINDOW_EXCEEDED'
   }
   if (GENERIC_REQUEST_CODES.has(rawCode) || GENERIC_HTTP_REQUEST_CODE.test(rawCode)) {
     if (isToolHistoryInvalidMessage(raw)) return TOOL_HISTORY_INVALID

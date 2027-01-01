@@ -1488,6 +1488,12 @@ test('#3491 combined input+output 400 classifies as overflow, recovers via parts
   assert.equal(isContextOverflowMessage(issueMessage), true)
   assert.equal(normalizeFailureCode({ code: 'INVALID_REQUEST', status: 400, message: issueMessage }), 'CONTEXT_WINDOW_EXCEEDED')
   assert.equal(normalizeFailureCode({ code: 'UNKNOWN', status: 400, message: issueMessage }), 'CONTEXT_WINDOW_EXCEEDED')
+
+  const cursorOverflow = "Conversation Too Long This conversation no longer fits in the model's context window, even after summarizing. Start a new chat, send a shorter message, or switch to a model with a larger context window."
+  assert.equal(isContextOverflowMessage(cursorOverflow), true)
+  assert.equal(normalizeFailureCode({ code: 'CURSOR_RUN_FAILED', message: cursorOverflow }), 'CONTEXT_WINDOW_EXCEEDED')
+  assert.equal(normalizeFailureCode({ code: 'CURSOR_RUN_FAILED', message: 'model exploded' }), 'CURSOR_RUN_FAILED')
+  assert.equal(isTokenContextOverflow({ code: 'CURSOR_RUN_FAILED', message: cursorOverflow }), true)
   assert.equal(isTokenContextOverflow({ code: 'INVALID_REQUEST', status: 400, message: issueMessage }), true)
 
   const ctx = fakeContext({
